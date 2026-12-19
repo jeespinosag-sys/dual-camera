@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dual Camera</string>
+    <string name="capture">Hacer foto</string>
+    <string name="permission_needed">Necesito el permiso de la cámara para funcionar</string>
+    <string name="single_camera_only">Tu móvil no admite dos cámaras a la vez. Se usa solo la trasera</string>
+    <string name="camera_error">No se pudo abrir la cámara</string>
+    <string name="not_ready">La cámara todavía no está lista</string>
+    <string name="saved">Foto guardada en Imágenes/DualCamera</string>
+    <string name="save_error">No se pudo guardar la foto</string>
+</resources>
