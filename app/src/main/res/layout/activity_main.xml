@@ -49,6 +49,23 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Idioma: desplegable arriba a la derecha -->
+        <TextView
+            android:id="@+id/langBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="76dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/label_bg"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp"
+            android:text="🇪🇸 ▾"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+
         <!-- Selector Foto / Vídeo -->
         <LinearLayout
             android:id="@+id/modeRow"
@@ -85,6 +102,7 @@
         </LinearLayout>
 
         <FrameLayout
+            android:id="@+id/bottomBar"
             android:layout_width="match_parent"
             android:layout_height="140dp"
             android:layout_gravity="bottom">
@@ -163,10 +181,17 @@
         </LinearLayout>
 
         <FrameLayout
-            android:id="@+id/composition"
+            android:id="@+id/compositionHolder"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:background="#000000">
+
+        <FrameLayout
+            android:id="@+id/composition"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
             android:background="#000000">
 
             <!-- Foto de la cámara trasera, a pantalla completa -->
@@ -191,6 +216,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
         </FrameLayout>
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -201,9 +227,10 @@
             android:paddingEnd="12dp">
 
             <TextView
+                android:id="@+id/sizeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tamaño del selfie"
+                android:text="Tamaño"
                 android:textColor="#BBBBBB"
                 android:textSize="12sp" />
 
@@ -214,12 +241,30 @@
                 android:layout_weight="1"
                 android:max="220"
                 android:progress="60" />
+
+            <TextView
+                android:id="@+id/rotLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Giro"
+                android:textColor="#BBBBBB"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/rotateSeek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="360"
+                android:progress="180" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingStart="12dp"
+            android:id="@+id/filtersLabel"
             android:paddingTop="2dp"
             android:text="Filtros"
             android:textColor="#BBBBBB"
@@ -243,6 +288,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingStart="12dp"
+            android:id="@+id/accLabel"
             android:paddingTop="4dp"
             android:text="Accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)"
             android:textColor="#BBBBBB"
@@ -319,6 +365,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/galleryTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="14dp"

@@ -4,8 +4,11 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -30,6 +33,7 @@ import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -43,7 +47,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -64,11 +68,16 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
 
@@ -94,6 +103,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var galleryGrid: GridView
     private lateinit var galleryEmpty: TextView
     private lateinit var bannerContainer: FrameLayout
+    private lateinit var bottomBar: View
+    private lateinit var langBtn: TextView
+    private lateinit var compositionHolder: FrameLayout
+    private lateinit var rotateSeek: SeekBar
+    private lateinit var sizeLabel: TextView
+    private lateinit var rotLabel: TextView
+    private lateinit var filtersLabel: TextView
+    private lateinit var accLabel: TextView
+    private lateinit var galleryTitle: TextView
+    private lateinit var retakeBtn: TextView
+    private lateinit var clearBtn: Button
 
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -103,6 +123,12 @@ class MainActivity : AppCompatActivity() {
     private var videoMode = false
     private var isRecording = false
     private var frontBitmap: Bitmap? = null
+    private var backBitmap: Bitmap? = null
+    private var fitKey = ""
+
+    // Idioma de la app (es / en)
+    private var lang = "es"
+    private lateinit var langCtx: Context
     private val worker = Executors.newSingleThreadExecutor()
     private val thumbPool = Executors.newFixedThreadPool(3)
     private val filterButtons = mutableListOf<Button>()
@@ -119,16 +145,16 @@ class MainActivity : AppCompatActivity() {
 
     private var galleryItems: List<GalleryItem> = emptyList()
 
-    private class Filter(val name: String, val matrix: ColorMatrix?)
+    private class Filter(val nameRes: Int, val matrix: ColorMatrix?)
 
     private fun cm(vararg v: Float) = ColorMatrix(v)
 
     private val filters: List<Filter> by lazy {
         listOf(
-            Filter("Normal", null),
-            Filter("B/N", ColorMatrix().apply { setSaturation(0f) }),
+            Filter(R.string.filter_normal, null),
+            Filter(R.string.filter_bw, ColorMatrix().apply { setSaturation(0f) }),
             Filter(
-                "Sepia",
+                R.string.filter_sepia,
                 cm(
                     0.393f, 0.769f, 0.189f, 0f, 0f,
                     0.349f, 0.686f, 0.168f, 0f, 0f,
@@ -136,9 +162,9 @@ class MainActivity : AppCompatActivity() {
                     0f, 0f, 0f, 1f, 0f
                 )
             ),
-            Filter("Vívido", ColorMatrix().apply { setSaturation(1.7f) }),
+            Filter(R.string.filter_vivid, ColorMatrix().apply { setSaturation(1.7f) }),
             Filter(
-                "Cálido",
+                R.string.filter_warm,
                 cm(
                     1.15f, 0f, 0f, 0f, 8f,
                     0f, 1f, 0f, 0f, 0f,
@@ -147,7 +173,7 @@ class MainActivity : AppCompatActivity() {
                 )
             ),
             Filter(
-                "Frío",
+                R.string.filter_cool,
                 cm(
                     0.9f, 0f, 0f, 0f, 0f,
                     0f, 1f, 0f, 0f, 0f,
@@ -156,7 +182,7 @@ class MainActivity : AppCompatActivity() {
                 )
             ),
             Filter(
-                "Vintage",
+                R.string.filter_vintage,
                 cm(
                     0.9f, 0.1f, 0f, 0f, 25f,
                     0.1f, 0.8f, 0.1f, 0f, 12f,
@@ -165,7 +191,7 @@ class MainActivity : AppCompatActivity() {
                 )
             ),
             Filter(
-                "Contraste",
+                R.string.filter_contrast,
                 cm(
                     1.4f, 0f, 0f, 0f, -51f,
                     0f, 1.4f, 0f, 0f, -51f,
@@ -174,7 +200,7 @@ class MainActivity : AppCompatActivity() {
                 )
             ),
             Filter(
-                "Negativo",
+                R.string.filter_negative,
                 cm(
                     -1f, 0f, 0f, 0f, 255f,
                     0f, -1f, 0f, 0f, 255f,
@@ -203,13 +229,13 @@ class MainActivity : AppCompatActivity() {
             if (granted) {
                 startCamera(step == 1)
             } else {
-                toast("Necesito el permiso de cámara para funcionar")
+                toast(str(R.string.toast_need_camera))
             }
         }
 
     private val audioPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) toast("Sin permiso de micrófono, los vídeos no tendrán sonido")
+            if (!granted) toast(str(R.string.toast_no_mic))
         }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -240,6 +266,18 @@ class MainActivity : AppCompatActivity() {
         galleryGrid = findViewById(R.id.galleryGrid)
         galleryEmpty = findViewById(R.id.galleryEmpty)
         bannerContainer = findViewById(R.id.bannerContainer)
+        bottomBar = findViewById(R.id.bottomBar)
+        langBtn = findViewById(R.id.langBtn)
+        compositionHolder = findViewById(R.id.compositionHolder)
+        rotateSeek = findViewById(R.id.rotateSeek)
+        sizeLabel = findViewById(R.id.sizeLabel)
+        rotLabel = findViewById(R.id.rotLabel)
+        filtersLabel = findViewById(R.id.filtersLabel)
+        accLabel = findViewById(R.id.accLabel)
+        galleryTitle = findViewById(R.id.galleryTitle)
+        retakeBtn = findViewById(R.id.retakeBtn)
+        clearBtn = findViewById(R.id.clearStickersBtn)
+        loadLang()
 
         shutter.setOnClickListener { if (videoMode) toggleRecording() else takePhoto() }
         restartBtn.setOnClickListener { restart() }
@@ -247,12 +285,32 @@ class MainActivity : AppCompatActivity() {
         modePhoto.setOnClickListener { setMode(false) }
         modeVideo.setOnClickListener { setMode(true) }
         findViewById<View>(R.id.closeBtn).setOnClickListener { restart() }
-        findViewById<View>(R.id.retakeBtn).setOnClickListener { restart() }
+        retakeBtn.setOnClickListener { restart() }
+        langBtn.setOnClickListener { showLangMenu() }
         findViewById<View>(R.id.galleryBack).setOnClickListener { closeGallery() }
-        findViewById<Button>(R.id.clearStickersBtn).setOnClickListener { stickerLayer.removeAllViews() }
+        clearBtn.setOnClickListener { stickerLayer.removeAllViews() }
         saveBtn.setOnClickListener { saveResult() }
         galleryGrid.setOnItemClickListener { _, _, position, _ ->
             galleryItems.getOrNull(position)?.let { openItem(it) }
+        }
+
+        // Giro del selfie con la barra deslizante (se pega a 0° cerca del centro)
+        rotateSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val deg = progress - 180
+                    frontImage.rotation = if (abs(deg) <= 3) 0f else deg.toFloat()
+                    clampPip()
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar) {}
+        })
+
+        // El composition se reajusta al formato de la foto (vertical u horizontal)
+        compositionHolder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            compositionHolder.post { fitComposition() }
         }
 
         // Tamaño del selfie con la barra deslizante
@@ -270,9 +328,9 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar) {}
         })
 
-        // El selfie se arrastra con un dedo y se agranda/encoge pellizcando
+        // El selfie se arrastra con un dedo; con dos dedos se agranda/encoge y se gira
         frontImage.setOnTouchListener(
-            DragScaleTouch(frontImage, null, 0.4f, 2.6f) {
+            DragScaleTouch(frontImage, null, 0.4f, 2.6f, true) {
                 clampPip()
                 syncSeek()
             }
@@ -289,9 +347,12 @@ class MainActivity : AppCompatActivity() {
         })
 
         buildRows()
+        applyLanguage()
         updateModeUi()
         updateStepUi()
         loadLastThumbnail()
+        applyCameraLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        updateOrientationLock()
 
         if (hasCameraPermission()) {
             startCamera(true)
@@ -311,6 +372,13 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         bannerView?.pause()
         super.onPause()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyCameraLayout(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        updateTargetRotation()
+        compositionHolder.post { fitComposition() }
     }
 
     override fun onDestroy() {
@@ -358,8 +426,9 @@ class MainActivity : AppCompatActivity() {
                     videoCapture = null
                     provider.bindToLifecycle(this, selector, preview, capture)
                 }
+                updateTargetRotation()
             } catch (e: Exception) {
-                toast("No se pudo abrir la cámara " + (if (front) "delantera" else "trasera"))
+                toast(str(if (front) R.string.toast_cam_front_fail else R.string.toast_cam_back_fail))
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -401,7 +470,7 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread { onPhotoTaken(bmp) }
                 } catch (e: Exception) {
                     runOnUiThread {
-                        toast("Error al procesar la foto")
+                        toast(str(R.string.toast_photo_process_error))
                         shutter.isEnabled = true
                     }
                 }
@@ -409,7 +478,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onError(exception: ImageCaptureException) {
                 runOnUiThread {
-                    toast("Error al hacer la foto")
+                    toast(str(R.string.toast_photo_error))
                     shutter.isEnabled = true
                 }
             }
@@ -446,14 +515,12 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val name = "DualCamera_" + stamp + (if (step == 1) "_delantera" else "_trasera")
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, name)
-                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DualCamera")
-            }
-            val options = MediaStoreOutputOptions.Builder(
-                contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            ).setContentValues(values).build()
+            val name = "DualCamera_" + stamp + (if (step == 1) "_delantera" else "_trasera") + ".mp4"
+            // Se graba primero en un archivo temporal de la app y luego se copia a la galería
+            val dir = File(cacheDir, "videos")
+            dir.mkdirs()
+            val file = File(dir, name)
+            val options = FileOutputOptions.Builder(file).build()
             var pending = vc.output.prepareRecording(this, options)
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED
@@ -463,42 +530,91 @@ class MainActivity : AppCompatActivity() {
             isRecording = true
             updateStepUi()
             recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
-                onRecordEvent(event)
+                onRecordEvent(event, file)
             }
         } catch (e: Exception) {
             isRecording = false
             recording = null
             updateStepUi()
-            toast("No se pudo empezar a grabar")
+            toast(str(R.string.toast_rec_start_fail))
         }
     }
 
-    private fun onRecordEvent(event: VideoRecordEvent) {
+    private fun onRecordEvent(event: VideoRecordEvent, file: File) {
         if (event !is VideoRecordEvent.Finalize) return
         recording = null
         isRecording = false
         if (event.hasError()) {
-            toast("No se pudo guardar el vídeo, inténtalo otra vez")
+            file.delete()
+            val code = event.error
+            toast(
+                when (code) {
+                    VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> str(R.string.toast_video_too_short)
+                    VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE -> str(R.string.toast_no_storage)
+                    else -> str(R.string.toast_video_save_fail, code)
+                }
+            )
             updateStepUi()
             return
         }
-        if (step == 1) {
-            step = 2
-            updateStepUi()
-            startCamera(false)
-        } else {
-            toast("Vídeos guardados en la galería ✅")
-            restart()
-            loadLastThumbnail()
+        shutter.isEnabled = false
+        updateStepUi()
+        worker.execute {
+            val uri = saveVideoToGallery(file)
+            file.delete()
+            runOnUiThread {
+                shutter.isEnabled = true
+                if (uri == null) {
+                    toast(str(R.string.toast_video_copy_fail))
+                    updateStepUi()
+                    return@runOnUiThread
+                }
+                if (step == 1) {
+                    step = 2
+                    updateStepUi()
+                    startCamera(false)
+                } else {
+                    toast(str(R.string.toast_videos_saved))
+                    restart()
+                    loadLastThumbnail()
+                }
+            }
+        }
+    }
+
+    /** Copia el vídeo grabado a Movies/DualCamera para que salga en la galería. */
+    private fun saveVideoToGallery(file: File): Uri? {
+        return try {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, file.name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/DualCamera")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return null
+            val out = resolver.openOutputStream(uri)
+            if (out == null) {
+                resolver.delete(uri, null, null)
+                return null
+            }
+            out.use { o -> file.inputStream().use { it.copyTo(o) } }
+            values.clear()
+            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            uri
+        } catch (e: Exception) {
+            null
         }
     }
 
     private fun updateStepUi() {
-        val cam = if (step == 1) "Cámara delantera 🤳" else "Ahora la cámara trasera 📷"
+        val cam = str(if (step == 1) R.string.step_front else R.string.step_back)
         stepLabel.text = when {
-            isRecording -> "● Grabando… toca para parar"
-            videoMode -> "Vídeo $step de 2 · $cam"
-            else -> "Paso $step de 2 · $cam"
+            isRecording -> str(R.string.step_recording)
+            videoMode -> str(R.string.step_video, step, cam)
+            else -> str(R.string.step_photo, step, cam)
         }
         restartBtn.visibility = if (step == 2 && !isRecording) View.VISIBLE else View.GONE
         modeRow.visibility = if (step == 1 && !isRecording) View.VISIBLE else View.GONE
@@ -513,6 +629,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun restart() {
         frontBitmap = null
+        backBitmap = null
+        fitKey = ""
         step = 1
         stickerLayer.removeAllViews()
         selectFilter(0)
@@ -520,6 +638,7 @@ class MainActivity : AppCompatActivity() {
         cameraScreen.visibility = View.VISIBLE
         updateStepUi()
         shutter.isEnabled = true
+        updateOrientationLock()
         startCamera(true)
     }
 
@@ -528,10 +647,33 @@ class MainActivity : AppCompatActivity() {
     private fun showResult(front: Bitmap?, back: Bitmap) {
         frontImage.setImageBitmap(front)
         backImage.setImageBitmap(back)
+        backBitmap = back
+        fitKey = ""
         cameraProvider?.unbindAll()
         cameraScreen.visibility = View.GONE
         resultScreen.visibility = View.VISIBLE
         shutter.isEnabled = true
+        updateOrientationLock()
+        compositionHolder.post { fitComposition() }
+    }
+
+    /**
+     * Ajusta la composición al formato de la foto principal (vertical u horizontal),
+     * para que la foto guardada tenga exactamente ese formato.
+     */
+    private fun fitComposition() {
+        val back = backBitmap ?: return
+        val hw = compositionHolder.width
+        val hh = compositionHolder.height
+        if (hw == 0 || hh == 0) return
+        val key = hw.toString() + "x" + hh + "x" + back.width + "x" + back.height
+        if (key == fitKey) return
+        fitKey = key
+        val s = minOf(hw.toFloat() / back.width, hh.toFloat() / back.height)
+        val cw = (back.width * s).toInt().coerceAtLeast(1)
+        val ch = (back.height * s).toInt().coerceAtLeast(1)
+        composition.layoutParams = FrameLayout.LayoutParams(cw, ch, Gravity.CENTER)
+        val front = frontBitmap
         if (front != null) {
             composition.doOnLayout { setupPip(front) }
         }
@@ -550,41 +692,49 @@ class MainActivity : AppCompatActivity() {
         frontImage.translationY = 0f
         frontImage.scaleX = 1f
         frontImage.scaleY = 1f
+        frontImage.rotation = 0f
         sizeSeek.progress = 60 // escala 1,0
-        // El tamaño crece desde la esquina de abajo a la izquierda
-        frontImage.pivotX = 0f
-        frontImage.pivotY = lp.height.toFloat()
+        rotateSeek.progress = 180 // giro 0°
+        // El tamaño y el giro se aplican desde el centro del selfie
+        frontImage.pivotX = pipW / 2f
+        frontImage.pivotY = lp.height / 2f
     }
 
-    /** Evita que el selfie se salga de la foto. */
+    /** Evita que el selfie (con su tamaño y giro) se salga de la foto. */
     private fun clampPip() {
         val v = frontImage
         val w = composition.width.toFloat()
         val h = composition.height.toFloat()
-        if (w == 0f || h == 0f) return
+        if (w == 0f || h == 0f || v.width == 0 || v.height == 0) return
+        val rad = Math.toRadians(v.rotation.toDouble())
+        val c = abs(cos(rad)).toFloat()
+        val sn = abs(sin(rad)).toFloat()
         val sw = v.width * v.scaleX
         val sh = v.height * v.scaleY
-        val left = v.left + v.translationX
-        val bottom = v.top + v.height + v.translationY
-        val top = bottom - sh
-        var dx = 0f
-        var dy = 0f
-        if (left + sw > w) dx = w - (left + sw)
-        if (left + dx < 0f) dx = -left
-        if (bottom > h) dy = h - bottom
-        if (top + dy < 0f) dy = -top
-        v.translationX += dx
-        v.translationY += dy
+        val halfW = (sw * c + sh * sn) / 2f
+        val halfH = (sw * sn + sh * c) / 2f
+        val baseX = v.left + v.width / 2f
+        val baseY = v.top + v.height / 2f
+        var cx = baseX + v.translationX
+        var cy = baseY + v.translationY
+        cx = if (halfW * 2f >= w) w / 2f else cx.coerceIn(halfW, w - halfW)
+        cy = if (halfH * 2f >= h) h / 2f else cy.coerceIn(halfH, h - halfH)
+        v.translationX = cx - baseX
+        v.translationY = cy - baseY
     }
 
     private fun syncSeek() {
         sizeSeek.progress = (frontImage.scaleX * 100f - 40f).toInt().coerceIn(0, 220)
+        var r = frontImage.rotation % 360f
+        if (r > 180f) r -= 360f
+        if (r < -180f) r += 360f
+        rotateSeek.progress = (r + 180f).toInt().coerceIn(0, 360)
     }
 
     private fun buildRows() {
         filters.forEachIndexed { index, f ->
             val b = Button(this, null, android.R.attr.borderlessButtonStyle)
-            b.text = f.name
+            b.text = str(f.nameRes)
             b.isAllCaps = false
             b.setTextColor(Color.WHITE)
             b.setOnClickListener { selectFilter(index) }
@@ -631,7 +781,7 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER
         )
-        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, null))
+        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(tv)
     }
 
@@ -641,7 +791,7 @@ class MainActivity : AppCompatActivity() {
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
         iv.alpha = 1f
         iv.layoutParams = FrameLayout.LayoutParams(dp(170), dp(110), Gravity.CENTER)
-        iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, null))
+        iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(iv)
     }
 
@@ -654,12 +804,14 @@ class MainActivity : AppCompatActivity() {
         private val removeFrom: ViewGroup?,
         private val minScale: Float,
         private val maxScale: Float,
+        private val rotatable: Boolean,
         private val onChanged: (() -> Unit)?
     ) : View.OnTouchListener {
         private var lastX = 0f
         private var lastY = 0f
         private var startDist = 0f
         private var startScale = 1f
+        private var lastAngle = 0f
         private var wasMulti = false
 
         private val detector = GestureDetector(
@@ -677,6 +829,14 @@ class MainActivity : AppCompatActivity() {
         private fun dist(e: MotionEvent): Float =
             hypot(e.getRawX(0) - e.getRawX(1), e.getRawY(0) - e.getRawY(1))
 
+        private fun angle(e: MotionEvent): Float =
+            Math.toDegrees(
+                atan2(
+                    (e.getRawY(1) - e.getRawY(0)).toDouble(),
+                    (e.getRawX(1) - e.getRawX(0)).toDouble()
+                )
+            ).toFloat()
+
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             detector.onTouchEvent(e)
             when (e.actionMasked) {
@@ -690,6 +850,7 @@ class MainActivity : AppCompatActivity() {
                     if (e.pointerCount == 2) {
                         startDist = dist(e)
                         startScale = target.scaleX
+                        lastAngle = angle(e)
                         wasMulti = true
                     }
                 }
@@ -699,8 +860,16 @@ class MainActivity : AppCompatActivity() {
                             val s = (startScale * dist(e) / startDist).coerceIn(minScale, maxScale)
                             target.scaleX = s
                             target.scaleY = s
-                            onChanged?.invoke()
                         }
+                        if (rotatable) {
+                            val a = angle(e)
+                            var d = a - lastAngle
+                            if (d > 180f) d -= 360f
+                            if (d < -180f) d += 360f
+                            target.rotation = target.rotation + d
+                            lastAngle = a
+                        }
+                        onChanged?.invoke()
                     } else if (wasMulti) {
                         lastX = e.rawX
                         lastY = e.rawY
@@ -736,10 +905,10 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 saveBtn.isEnabled = true
                 if (uri != null) {
-                    toast("Foto guardada en la galería ✅")
+                    toast(str(R.string.toast_photo_saved))
                     galleryThumb.setImageBitmap(Bitmap.createScaledBitmap(bmp, 160, (160f * h / w).toInt(), true))
                 } else {
-                    toast("No se pudo guardar la foto")
+                    toast(str(R.string.toast_photo_save_fail))
                 }
             }
         }
@@ -813,6 +982,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openGallery() {
         galleryScreen.visibility = View.VISIBLE
+        updateOrientationLock()
         worker.execute {
             val items = queryGallery()
             runOnUiThread {
@@ -826,6 +996,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun closeGallery() {
         galleryScreen.visibility = View.GONE
+        updateOrientationLock()
         loadLastThumbnail()
     }
 
@@ -837,7 +1008,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            toast("No encuentro una app para abrirlo")
+            toast(str(R.string.toast_no_app))
         }
     }
 
@@ -987,6 +1158,104 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    // ---------------------------------------------------------------- Idioma
+
+    private fun loadLang() {
+        val saved = getSharedPreferences("dual_camera", MODE_PRIVATE).getString("lang", null)
+        lang = saved ?: if (Locale.getDefault().language == "es") "es" else "en"
+        rebuildLangContext()
+    }
+
+    private fun rebuildLangContext() {
+        val cfg = Configuration(resources.configuration)
+        cfg.setLocale(Locale(lang))
+        langCtx = createConfigurationContext(cfg)
+    }
+
+    private fun str(id: Int, vararg args: Any): String = langCtx.getString(id, *args)
+
+    private fun showLangMenu() {
+        val popup = PopupMenu(this, langBtn)
+        popup.menu.add(0, 1, 0, "🇪🇸  Español")
+        popup.menu.add(0, 2, 1, "🇬🇧  English")
+        popup.setOnMenuItemClickListener { item ->
+            setLanguage(if (item.itemId == 1) "es" else "en")
+            true
+        }
+        popup.show()
+    }
+
+    private fun setLanguage(newLang: String) {
+        if (newLang == lang) return
+        lang = newLang
+        getSharedPreferences("dual_camera", MODE_PRIVATE).edit().putString("lang", newLang).apply()
+        rebuildLangContext()
+        applyLanguage()
+    }
+
+    /** Pone todos los textos de la pantalla en el idioma elegido. */
+    private fun applyLanguage() {
+        langBtn.text = if (lang == "es") "🇪🇸 ▾" else "🇬🇧 ▾"
+        restartBtn.text = str(R.string.btn_repeat_x)
+        modePhoto.text = str(R.string.mode_photo)
+        modeVideo.text = str(R.string.mode_video)
+        retakeBtn.text = str(R.string.btn_retake)
+        sizeLabel.text = str(R.string.label_size)
+        rotLabel.text = str(R.string.label_rotate)
+        filtersLabel.text = str(R.string.label_filters)
+        accLabel.text = str(R.string.label_accessories)
+        clearBtn.text = str(R.string.btn_clear_acc)
+        saveBtn.text = str(R.string.btn_save)
+        galleryTitle.text = str(R.string.gallery_title)
+        galleryEmpty.text = str(R.string.gallery_empty)
+        galleryThumb.contentDescription = str(R.string.desc_gallery)
+        filterButtons.forEachIndexed { i, b -> b.text = str(filters[i].nameRes) }
+        updateStepUi()
+    }
+
+    // ------------------------------------------------------------ Orientación
+
+    /**
+     * La cámara puede girarse (foto principal en horizontal); el resultado y la galería
+     * se muestran siempre en vertical.
+     */
+    private fun updateOrientationLock() {
+        val camera = cameraScreen.visibility == View.VISIBLE && galleryScreen.visibility != View.VISIBLE
+        requestedOrientation = if (camera) ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    @Suppress("DEPRECATION")
+    private fun displayRotation(): Int = windowManager.defaultDisplay.rotation
+
+    /** Que la foto y el vídeo salgan con la orientación en la que se sostiene el móvil. */
+    private fun updateTargetRotation() {
+        val r = displayRotation()
+        imageCapture?.setTargetRotation(r)
+        videoCapture?.setTargetRotation(r)
+    }
+
+    /** En horizontal los controles pasan a una columna a la derecha. */
+    private fun applyCameraLayout(landscape: Boolean) {
+        val thumbLp = galleryThumb.layoutParams as FrameLayout.LayoutParams
+        val modeLp = modeRow.layoutParams as FrameLayout.LayoutParams
+        if (landscape) {
+            bottomBar.layoutParams = FrameLayout.LayoutParams(dp(130), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END)
+            thumbLp.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            thumbLp.setMargins(0, 0, 0, dp(16))
+            modeLp.gravity = Gravity.BOTTOM or Gravity.END
+            modeLp.setMargins(0, 0, dp(142), dp(16))
+        } else {
+            bottomBar.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(140), Gravity.BOTTOM)
+            thumbLp.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            thumbLp.setMargins(dp(32), 0, 0, 0)
+            modeLp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            modeLp.setMargins(0, 0, 0, dp(150))
+        }
+        galleryThumb.layoutParams = thumbLp
+        modeRow.layoutParams = modeLp
+    }
 
     companion object {
         // Para no repetir el anuncio de inicio si se recrea la pantalla
