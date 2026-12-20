@@ -48,4 +48,17 @@
     <string name="toast_photo_saved">Foto guardada en la galería ✅</string>
     <string name="toast_photo_save_fail">No se pudo guardar la foto</string>
     <string name="toast_no_app">No encuentro una app para abrirlo</string>
+
+    <string name="cat_ears">Orejas</string>
+    <string name="cat_hats">Sombreros</string>
+    <string name="cat_xmas">Navidad</string>
+    <string name="cat_newyear">Año Nuevo</string>
+    <string name="cat_faces">Caritas</string>
+    <string name="sticker_merry_xmas">¡Feliz Navidad!</string>
+    <string name="sticker_happy_ny">¡Feliz Año Nuevo!</string>
+    <string name="step_back_video">Ahora graba el vídeo con la trasera 🎥</string>
+    <string name="btn_processing">Procesando…</string>
+    <string name="toast_processing">Procesando el vídeo… puede tardar un poco</string>
+    <string name="toast_export_fail">No se pudo procesar el vídeo (error %1$d)</string>
+    <string name="toast_video_saved">Vídeo guardado en la galería ✅</string>
 </resources>

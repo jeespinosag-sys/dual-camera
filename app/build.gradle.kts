@@ -40,6 +40,12 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-video:$camerax")
 
+    // Vídeo final con el selfie y los accesorios superpuestos
+    val media3 = "1.3.1"
+    implementation("androidx.media3:media3-common:$media3")
+    implementation("androidx.media3:media3-effect:$media3")
+    implementation("androidx.media3:media3-transformer:$media3")
+
     // ListenableFuture (lo usa CameraX); los anuncios traen una versión vacía que lo hacía desaparecer
     implementation("com.google.guava:guava:31.1-android")
 

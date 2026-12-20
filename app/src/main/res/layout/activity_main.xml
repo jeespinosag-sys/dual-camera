@@ -15,20 +15,48 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <TextView
-            android:id="@+id/stepLabel"
-            android:layout_width="wrap_content"
+        <!-- Fila de arriba: mensaje del paso y selector de idioma, pegados -->
+        <LinearLayout
+            android:id="@+id/topRow"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
+            android:layout_gravity="top"
+            android:layout_marginStart="12dp"
             android:layout_marginTop="24dp"
-            android:background="@drawable/label_bg"
-            android:paddingStart="18dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="18dp"
-            android:paddingBottom="8dp"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:layout_marginEnd="12dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/stepLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/label_bg"
+                android:gravity="center"
+                android:maxLines="2"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/langBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/label_bg"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="🇪🇸 ▾"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
+        </LinearLayout>
 
         <!-- Repetir, arriba a la izquierda (solo en el paso 2) -->
         <TextView
@@ -37,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="top|start"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="76dp"
+            android:layout_marginTop="100dp"
             android:background="@drawable/label_bg"
             android:paddingStart="16dp"
             android:paddingTop="8dp"
@@ -48,23 +76,6 @@
             android:textSize="15sp"
             android:textStyle="bold"
             android:visibility="gone" />
-
-        <!-- Idioma: desplegable arriba a la derecha -->
-        <TextView
-            android:id="@+id/langBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="76dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/label_bg"
-            android:paddingStart="14dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="8dp"
-            android:text="🇪🇸 ▾"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp" />
 
         <!-- Selector Foto / Vídeo -->
         <LinearLayout
@@ -201,6 +212,13 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop" />
 
+            <!-- Vídeo de la cámara trasera (solo en modo vídeo) -->
+            <TextureView
+                android:id="@+id/videoTexture"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
             <!-- Selfie (cámara delantera): se mueve y cambia de tamaño. El tamaño y la posición inicial se fijan en el código -->
             <ImageView
                 android:id="@+id/frontImage"
@@ -293,6 +311,20 @@
             android:text="Accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)"
             android:textColor="#BBBBBB"
             android:textSize="12sp" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/catRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
+        </HorizontalScrollView>
 
         <HorizontalScrollView
             android:layout_width="match_parent"

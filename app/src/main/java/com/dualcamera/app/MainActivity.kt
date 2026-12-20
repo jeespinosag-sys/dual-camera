@@ -15,6 +15,11 @@ import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.SurfaceTexture
+import android.graphics.Typeface
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -23,6 +28,8 @@ import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AbsListView
@@ -58,6 +65,19 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.RgbMatrix
+import androidx.media3.effect.TextureOverlay
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -68,6 +88,7 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import com.google.common.collect.ImmutableList
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -114,6 +135,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var galleryTitle: TextView
     private lateinit var retakeBtn: TextView
     private lateinit var clearBtn: Button
+    private lateinit var videoTexture: TextureView
+    private lateinit var catRow: LinearLayout
+    private lateinit var topRow: LinearLayout
+    private val catButtons = mutableListOf<Button>()
 
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -123,8 +148,19 @@ class MainActivity : AppCompatActivity() {
     private var videoMode = false
     private var isRecording = false
     private var frontBitmap: Bitmap? = null
-    private var backBitmap: Bitmap? = null
+    private var contentW = 0 // tamaño de la foto/vídeo principal (para ajustar la composición)
+    private var contentH = 0
     private var fitKey = ""
+
+    // Resultado en vídeo
+    private var videoFile: File? = null
+    private var isVideoResult = false
+    private var player: MediaPlayer? = null
+    private var playerSurface: Surface? = null
+    private var transformer: Transformer? = null
+    private var exporting = false
+    private var currentFilter = 0
+    private var currentCat = 0
 
     // Idioma de la app (es / en)
     private var lang = "es"
@@ -211,18 +247,62 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private val hats = listOf("🎩", "👑", "🧢", "🤠", "🎓", "👒", "🎅", "🕶️", "🎀", "⭐")
-
-    // Orejas de animales dibujadas como imagen (colores sólidos, sin transparencias)
-    private val ears = listOf(
-        R.drawable.ear_cat,
-        R.drawable.ear_fox,
-        R.drawable.ear_dog,
-        R.drawable.ear_bunny,
-        R.drawable.ear_bear,
-        R.drawable.ear_mouse,
-        R.drawable.ear_panda
+    // Accesorios por categorías: dibujos (orejas, gorros), emojis y textos
+    private class Acc(
+        val emoji: String? = null,
+        val drawable: Int = 0,
+        val textRes: Int = 0,
+        val text: String? = null
     )
+
+    private class Category(val nameRes: Int, val items: List<Acc>)
+
+    private fun emojis(vararg e: String): List<Acc> = e.map { Acc(emoji = it) }
+
+    private val categories: List<Category> by lazy {
+        listOf(
+            // Orejas de animales dibujadas como imagen (colores sólidos, sin transparencias)
+            Category(
+                R.string.cat_ears,
+                listOf(
+                    R.drawable.ear_cat,
+                    R.drawable.ear_fox,
+                    R.drawable.ear_dog,
+                    R.drawable.ear_bunny,
+                    R.drawable.ear_bear,
+                    R.drawable.ear_mouse,
+                    R.drawable.ear_panda
+                ).map { Acc(drawable = it) }
+            ),
+            Category(
+                R.string.cat_hats,
+                emojis("🎩", "👑", "🧢", "🤠", "🎓", "👒", "🕶️", "🎀", "⭐")
+            ),
+            Category(
+                R.string.cat_xmas,
+                listOf(
+                    Acc(drawable = R.drawable.santa_hat),
+                    Acc(drawable = R.drawable.reindeer_antlers),
+                    Acc(textRes = R.string.sticker_merry_xmas)
+                ) + emojis("🎅", "🤶", "🎄", "⛄", "🦌", "🎁", "🔔", "❄️", "🧦", "🕯️", "🌟", "🍪")
+            ),
+            Category(
+                R.string.cat_newyear,
+                listOf(
+                    Acc(drawable = R.drawable.party_hat),
+                    Acc(text = "2027"),
+                    Acc(textRes = R.string.sticker_happy_ny)
+                ) + emojis("🎆", "🎇", "🥂", "🍾", "🎉", "🎊", "🍇", "🧨", "✨", "🎈", "🕛")
+            ),
+            Category(
+                R.string.cat_faces,
+                emojis(
+                    "😀", "😂", "😍", "😎", "🥳", "😜", "🤩", "😘", "😇", "🤪", "🥰",
+                    "😴", "🤓", "😱", "🤯", "🤡", "👻", "😈", "🤗", "😏", "🙄", "😭"
+                )
+            )
+        )
+    }
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -277,9 +357,12 @@ class MainActivity : AppCompatActivity() {
         galleryTitle = findViewById(R.id.galleryTitle)
         retakeBtn = findViewById(R.id.retakeBtn)
         clearBtn = findViewById(R.id.clearStickersBtn)
+        videoTexture = findViewById(R.id.videoTexture)
+        catRow = findViewById(R.id.catRow)
+        topRow = findViewById(R.id.topRow)
         loadLang()
 
-        shutter.setOnClickListener { if (videoMode) toggleRecording() else takePhoto() }
+        shutter.setOnClickListener { if (videoMode && step == 2) toggleRecording() else takePhoto() }
         restartBtn.setOnClickListener { restart() }
         galleryThumb.setOnClickListener { openGallery() }
         modePhoto.setOnClickListener { setMode(false) }
@@ -346,11 +429,27 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        videoTexture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                if (isVideoResult) startPlayer()
+            }
+
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
+
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                releasePlayer()
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        }
+
         buildRows()
         applyLanguage()
         updateModeUi()
         updateStepUi()
         loadLastThumbnail()
+        cleanTempFiles()
         applyCameraLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         updateOrientationLock()
 
@@ -365,11 +464,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isVideoResult) {
+            try {
+                player?.start()
+            } catch (e: Exception) {
+                // no pasa nada
+            }
+        }
         bannerView?.resume()
         maybeShowAppOpen()
     }
 
     override fun onPause() {
+        try {
+            player?.pause()
+        } catch (e: Exception) {
+            // no pasa nada
+        }
         bannerView?.pause()
         super.onPause()
     }
@@ -383,6 +494,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        transformer?.cancel()
+        releasePlayer()
         bannerView?.destroy()
         worker.shutdown()
         thumbPool.shutdown()
@@ -405,7 +518,7 @@ class MainActivity : AppCompatActivity() {
                 val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA
                 else CameraSelector.DEFAULT_BACK_CAMERA
                 provider.unbindAll()
-                if (videoMode) {
+                if (videoMode && !front) {
                     val recorder = Recorder.Builder()
                         .setQualitySelector(
                             QualitySelector.from(
@@ -557,29 +670,8 @@ class MainActivity : AppCompatActivity() {
             updateStepUi()
             return
         }
-        shutter.isEnabled = false
         updateStepUi()
-        worker.execute {
-            val uri = saveVideoToGallery(file)
-            file.delete()
-            runOnUiThread {
-                shutter.isEnabled = true
-                if (uri == null) {
-                    toast(str(R.string.toast_video_copy_fail))
-                    updateStepUi()
-                    return@runOnUiThread
-                }
-                if (step == 1) {
-                    step = 2
-                    updateStepUi()
-                    startCamera(false)
-                } else {
-                    toast(str(R.string.toast_videos_saved))
-                    restart()
-                    loadLastThumbnail()
-                }
-            }
-        }
+        showVideoResult(file)
     }
 
     /** Copia el vídeo grabado a Movies/DualCamera para que salga en la galería. */
@@ -610,10 +702,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStepUi() {
-        val cam = str(if (step == 1) R.string.step_front else R.string.step_back)
+        val cam = str(
+            when {
+                step == 1 -> R.string.step_front
+                videoMode -> R.string.step_back_video
+                else -> R.string.step_back
+            }
+        )
         stepLabel.text = when {
             isRecording -> str(R.string.step_recording)
-            videoMode -> str(R.string.step_video, step, cam)
             else -> str(R.string.step_photo, step, cam)
         }
         restartBtn.visibility = if (step == 2 && !isRecording) View.VISIBLE else View.GONE
@@ -621,15 +718,23 @@ class MainActivity : AppCompatActivity() {
         shutter.setBackgroundResource(
             when {
                 isRecording -> R.drawable.shutter_rec_bg
-                videoMode -> R.drawable.shutter_video_bg
+                videoMode && step == 2 -> R.drawable.shutter_video_bg
                 else -> R.drawable.shutter_bg
             }
         )
     }
 
     private fun restart() {
+        stopExport()
+        releasePlayer()
+        videoFile?.delete()
+        videoFile = null
+        isVideoResult = false
+        videoTexture.visibility = View.GONE
+        backImage.visibility = View.VISIBLE
         frontBitmap = null
-        backBitmap = null
+        contentW = 0
+        contentH = 0
         fitKey = ""
         step = 1
         stickerLayer.removeAllViews()
@@ -647,7 +752,11 @@ class MainActivity : AppCompatActivity() {
     private fun showResult(front: Bitmap?, back: Bitmap) {
         frontImage.setImageBitmap(front)
         backImage.setImageBitmap(back)
-        backBitmap = back
+        backImage.visibility = View.VISIBLE
+        videoTexture.visibility = View.GONE
+        isVideoResult = false
+        contentW = back.width
+        contentH = back.height
         fitKey = ""
         cameraProvider?.unbindAll()
         cameraScreen.visibility = View.GONE
@@ -662,16 +771,16 @@ class MainActivity : AppCompatActivity() {
      * para que la foto guardada tenga exactamente ese formato.
      */
     private fun fitComposition() {
-        val back = backBitmap ?: return
+        if (contentW == 0 || contentH == 0) return
         val hw = compositionHolder.width
         val hh = compositionHolder.height
         if (hw == 0 || hh == 0) return
-        val key = hw.toString() + "x" + hh + "x" + back.width + "x" + back.height
+        val key = hw.toString() + "x" + hh + "x" + contentW + "x" + contentH
         if (key == fitKey) return
         fitKey = key
-        val s = minOf(hw.toFloat() / back.width, hh.toFloat() / back.height)
-        val cw = (back.width * s).toInt().coerceAtLeast(1)
-        val ch = (back.height * s).toInt().coerceAtLeast(1)
+        val s = minOf(hw.toFloat() / contentW, hh.toFloat() / contentH)
+        val cw = (contentW * s).toInt().coerceAtLeast(1)
+        val ch = (contentH * s).toInt().coerceAtLeast(1)
         composition.layoutParams = FrameLayout.LayoutParams(cw, ch, Gravity.CENTER)
         val front = frontBitmap
         if (front != null) {
@@ -743,30 +852,81 @@ class MainActivity : AppCompatActivity() {
         }
         selectFilter(0)
 
-        ears.forEach { res ->
+        categories.forEachIndexed { index, c ->
+            val b = Button(this, null, android.R.attr.borderlessButtonStyle)
+            b.text = str(c.nameRes)
+            b.isAllCaps = false
+            b.textSize = 13f
+            b.minHeight = dp(34)
+            b.minimumHeight = dp(34)
+            b.setPadding(dp(12), 0, dp(12), 0)
+            b.setTextColor(Color.WHITE)
+            b.setOnClickListener { selectCategory(index) }
+            catRow.addView(b)
+            catButtons.add(b)
+        }
+        selectCategory(0)
+    }
+
+    private fun selectCategory(index: Int) {
+        currentCat = index
+        catButtons.forEachIndexed { i, b ->
+            b.setBackgroundColor(if (i == index) 0x55FFFFFF else Color.TRANSPARENT)
+        }
+        hatRow.removeAllViews()
+        categories[index].items.forEach { hatRow.addView(makeAccButton(it)) }
+    }
+
+    private fun makeAccButton(acc: Acc): View {
+        val emoji = acc.emoji
+        if (acc.drawable != 0) {
             val b = ImageButton(this, null, android.R.attr.borderlessButtonStyle)
-            b.setImageResource(res)
+            b.setImageResource(acc.drawable)
             b.scaleType = ImageView.ScaleType.FIT_CENTER
             b.setPadding(dp(6), dp(6), dp(6), dp(6))
             b.layoutParams = LinearLayout.LayoutParams(dp(84), dp(56))
-            b.setOnClickListener { addEars(res) }
-            hatRow.addView(b)
+            b.setOnClickListener { addEars(acc.drawable) }
+            return b
         }
-
-        hats.forEach { emoji ->
-            val b = Button(this, null, android.R.attr.borderlessButtonStyle)
+        val b = Button(this, null, android.R.attr.borderlessButtonStyle)
+        if (emoji != null) {
             b.text = emoji
             b.textSize = 26f
             b.setOnClickListener { addSticker(emoji) }
-            hatRow.addView(b)
+        } else {
+            b.text = acc.text ?: str(acc.textRes)
+            b.textSize = 14f
+            b.isAllCaps = false
+            b.setTextColor(Color.parseColor("#FFD54F"))
+            b.setOnClickListener { addTextSticker(acc.text ?: str(acc.textRes)) }
         }
+        return b
+    }
+
+    /** Texto suelto (por ejemplo "2027") como accesorio. */
+    private fun addTextSticker(text: String) {
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 30f
+        tv.typeface = Typeface.DEFAULT_BOLD
+        tv.setTextColor(Color.parseColor("#FFD54F"))
+        tv.setShadowLayer(8f, 0f, 3f, Color.BLACK)
+        tv.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        )
+        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
+        stickerLayer.addView(tv)
     }
 
     private fun selectFilter(index: Int) {
+        currentFilter = index
         val matrix = filters[index].matrix
         val f = if (matrix == null) null else ColorMatrixColorFilter(matrix)
         frontImage.colorFilter = f
         backImage.colorFilter = f
+        videoTexture.setLayerPaint(if (f == null) null else Paint().apply { colorFilter = f })
         filterButtons.forEachIndexed { i, b ->
             b.setBackgroundColor(if (i == index) 0x55FFFFFF else Color.TRANSPARENT)
         }
@@ -890,6 +1050,10 @@ class MainActivity : AppCompatActivity() {
     // --------------------------------------------------------------- Guardar
 
     private fun saveResult() {
+        if (isVideoResult) {
+            saveVideoResult()
+            return
+        }
         val w = composition.width
         val h = composition.height
         if (w == 0 || h == 0) return
@@ -1159,6 +1323,207 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
+    // ------------------------------------------------- Vídeo con el selfie encima
+
+    /** Muestra el vídeo grabado con el selfie encima, igual que en las fotos. */
+    private fun showVideoResult(file: File) {
+        var w = 720
+        var h = 1280
+        try {
+            val r = MediaMetadataRetriever()
+            r.setDataSource(file.absolutePath)
+            val vw = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val vh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            r.release()
+            if (vw > 0 && vh > 0) {
+                if (rot == 90 || rot == 270) {
+                    w = vh
+                    h = vw
+                } else {
+                    w = vw
+                    h = vh
+                }
+            }
+        } catch (e: Exception) {
+            // se usa un tamaño por defecto
+        }
+        videoFile = file
+        isVideoResult = true
+        contentW = w
+        contentH = h
+        fitKey = ""
+        frontImage.setImageBitmap(frontBitmap)
+        backImage.visibility = View.GONE
+        videoTexture.visibility = View.VISIBLE
+        cameraProvider?.unbindAll()
+        cameraScreen.visibility = View.GONE
+        resultScreen.visibility = View.VISIBLE
+        shutter.isEnabled = true
+        updateOrientationLock()
+        compositionHolder.post { fitComposition() }
+        if (videoTexture.isAvailable) startPlayer()
+    }
+
+    private fun startPlayer() {
+        val f = videoFile ?: return
+        val st = videoTexture.surfaceTexture ?: return
+        releasePlayer()
+        try {
+            val surface = Surface(st)
+            playerSurface = surface
+            val mp = MediaPlayer()
+            mp.setDataSource(f.absolutePath)
+            mp.setSurface(surface)
+            mp.isLooping = true
+            mp.setOnPreparedListener { it.start() }
+            mp.prepareAsync()
+            player = mp
+        } catch (e: Exception) {
+            // sin vista previa; se podrá guardar igualmente
+        }
+    }
+
+    private fun releasePlayer() {
+        try {
+            player?.release()
+        } catch (e: Exception) {
+            // nada
+        }
+        player = null
+        try {
+            playerSurface?.release()
+        } catch (e: Exception) {
+            // nada
+        }
+        playerSurface = null
+    }
+
+    /** Dibuja el selfie y los accesorios (sin el vídeo) en una imagen transparente del tamaño del vídeo. */
+    private fun buildOverlayBitmap(outW: Int, outH: Int): Bitmap? {
+        val w = composition.width
+        val h = composition.height
+        if (w == 0 || h == 0 || outW <= 0 || outH <= 0) return null
+        val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.scale(outW.toFloat() / w, outH.toFloat() / h)
+        val oldBg = composition.background
+        val oldVis = videoTexture.visibility
+        composition.background = null
+        videoTexture.visibility = View.INVISIBLE
+        composition.draw(canvas)
+        videoTexture.visibility = oldVis
+        composition.background = oldBg
+        return bmp
+    }
+
+    /** Filtro de color (matriz 4x5 de Android) como matriz 4x4 para el vídeo; el desplazamiento va en la columna alfa. */
+    private fun toRgbMatrix(cm: ColorMatrix): FloatArray {
+        val a = cm.array
+        val m = FloatArray(16)
+        for (r in 0..3) for (c in 0..3) m[c * 4 + r] = a[r * 5 + c]
+        for (r in 0..3) m[12 + r] += a[r * 5 + 4] / 255f
+        return m
+    }
+
+    private class StaticRgbMatrix(private val m: FloatArray) : RgbMatrix {
+        override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray = m
+    }
+
+    private fun saveVideoResult() {
+        val src = videoFile ?: return
+        if (exporting) return
+        val overlay = buildOverlayBitmap(contentW, contentH) ?: return
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val dir = File(cacheDir, "exports")
+        dir.mkdirs()
+        val out = File(dir, "DualCamera_" + stamp + ".mp4")
+
+        val videoEffects = ArrayList<Effect>()
+        val matrix = filters[currentFilter].matrix
+        if (matrix != null) videoEffects.add(StaticRgbMatrix(toRgbMatrix(matrix)))
+        videoEffects.add(
+            OverlayEffect(
+                ImmutableList.of<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(overlay))
+            )
+        )
+        val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src)))
+            .setEffects(Effects(emptyList<AudioProcessor>(), videoEffects))
+            .build()
+
+        exporting = true
+        saveBtn.isEnabled = false
+        saveBtn.text = str(R.string.btn_processing)
+        toast(str(R.string.toast_processing))
+        try {
+            val t = Transformer.Builder(this)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        finishExport(out, null)
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        finishExport(out, exportException.errorCode)
+                    }
+                })
+                .build()
+            transformer = t
+            t.start(edited, out.absolutePath)
+        } catch (e: Exception) {
+            finishExport(out, -1)
+        }
+    }
+
+    private fun finishExport(out: File, errorCode: Int?) {
+        transformer = null
+        if (errorCode != null) {
+            out.delete()
+            exporting = false
+            saveBtn.isEnabled = true
+            saveBtn.text = str(R.string.btn_save)
+            toast(str(R.string.toast_export_fail, errorCode))
+            return
+        }
+        worker.execute {
+            val uri = saveVideoToGallery(out)
+            out.delete()
+            runOnUiThread {
+                exporting = false
+                saveBtn.isEnabled = true
+                saveBtn.text = str(R.string.btn_save)
+                if (uri != null) {
+                    toast(str(R.string.toast_video_saved))
+                    loadLastThumbnail()
+                } else {
+                    toast(str(R.string.toast_video_copy_fail))
+                }
+            }
+        }
+    }
+
+    private fun stopExport() {
+        transformer?.cancel()
+        transformer = null
+        if (exporting) {
+            exporting = false
+            saveBtn.isEnabled = true
+            saveBtn.text = str(R.string.btn_save)
+        }
+    }
+
+    /** Borra vídeos temporales que hayan quedado de otras sesiones. */
+    private fun cleanTempFiles() {
+        worker.execute {
+            for (name in listOf("videos", "exports")) {
+                File(cacheDir, name).listFiles()?.forEach { it.delete() }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Idioma
 
     private fun loadLang() {
@@ -1211,6 +1576,9 @@ class MainActivity : AppCompatActivity() {
         galleryEmpty.text = str(R.string.gallery_empty)
         galleryThumb.contentDescription = str(R.string.desc_gallery)
         filterButtons.forEachIndexed { i, b -> b.text = str(filters[i].nameRes) }
+        catButtons.forEachIndexed { i, b -> b.text = str(categories[i].nameRes) }
+        selectCategory(currentCat)
+        saveBtn.text = str(if (exporting) R.string.btn_processing else R.string.btn_save)
         updateStepUi()
     }
 
@@ -1238,6 +1606,15 @@ class MainActivity : AppCompatActivity() {
 
     /** En horizontal los controles pasan a una columna a la derecha. */
     private fun applyCameraLayout(landscape: Boolean) {
+        val labelLp = stepLabel.layoutParams as LinearLayout.LayoutParams
+        if (landscape) {
+            labelLp.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            labelLp.weight = 0f
+        } else {
+            labelLp.width = 0
+            labelLp.weight = 1f
+        }
+        stepLabel.layoutParams = labelLp
         val thumbLp = galleryThumb.layoutParams as FrameLayout.LayoutParams
         val modeLp = modeRow.layoutParams as FrameLayout.LayoutParams
         if (landscape) {

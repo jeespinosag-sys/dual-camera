@@ -48,4 +48,17 @@
     <string name="toast_photo_saved">Photo saved to the gallery ✅</string>
     <string name="toast_photo_save_fail">Could not save the photo</string>
     <string name="toast_no_app">No app found to open it</string>
+
+    <string name="cat_ears">Ears</string>
+    <string name="cat_hats">Hats</string>
+    <string name="cat_xmas">Christmas</string>
+    <string name="cat_newyear">New Year</string>
+    <string name="cat_faces">Faces</string>
+    <string name="sticker_merry_xmas">Merry Christmas!</string>
+    <string name="sticker_happy_ny">Happy New Year!</string>
+    <string name="step_back_video">Now record the video with the back camera 🎥</string>
+    <string name="btn_processing">Processing…</string>
+    <string name="toast_processing">Processing the video… this may take a moment</string>
+    <string name="toast_export_fail">Could not process the video (error %1$d)</string>
+    <string name="toast_video_saved">Video saved to the gallery ✅</string>
 </resources>
