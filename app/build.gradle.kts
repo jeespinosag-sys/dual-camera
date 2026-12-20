@@ -40,6 +40,9 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-video:$camerax")
 
+    // ListenableFuture (lo usa CameraX); los anuncios traen una versión vacía que lo hacía desaparecer
+    implementation("com.google.guava:guava:31.1-android")
+
     // Anuncios (AdMob) y consentimiento de privacidad (obligatorio en la UE)
     implementation("com.google.android.gms:play-services-ads:23.3.0")
     implementation("com.google.android.ump:user-messaging-platform:2.2.0")
