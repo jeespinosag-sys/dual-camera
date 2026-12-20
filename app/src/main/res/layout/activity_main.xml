@@ -30,6 +30,60 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
+        <!-- Repetir, arriba a la izquierda (solo en el paso 2) -->
+        <TextView
+            android:id="@+id/restartBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="76dp"
+            android:background="@drawable/label_bg"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp"
+            android:text="✕  Repetir"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Selector Foto / Vídeo -->
+        <LinearLayout
+            android:id="@+id/modeRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="150dp"
+            android:background="@drawable/label_bg"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/modePhoto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="20dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="8dp"
+                android:text="FOTO"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/modeVideo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="20dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="8dp"
+                android:text="VÍDEO"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="140dp"
@@ -54,23 +108,10 @@
                 android:background="@drawable/shutter_bg"
                 android:clickable="true"
                 android:focusable="true" />
-
-            <TextView
-                android:id="@+id/restartBtn"
-                android:layout_width="58dp"
-                android:layout_height="58dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="32dp"
-                android:background="@drawable/thumb_bg"
-                android:gravity="center"
-                android:text="↺"
-                android:textColor="#FFFFFF"
-                android:textSize="28sp"
-                android:visibility="gone" />
         </FrameLayout>
     </FrameLayout>
 
-    <!-- PANTALLA DE RESULTADO (filtros y sombreros) -->
+    <!-- PANTALLA DE RESULTADO (selfie movible, filtros y accesorios) -->
     <LinearLayout
         android:id="@+id/resultScreen"
         android:layout_width="match_parent"
@@ -79,6 +120,48 @@
         android:orientation="vertical"
         android:visibility="gone">
 
+        <!-- Barra de arriba: X y Repetir -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/closeBtn"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/thumb_bg"
+                android:contentDescription="Cerrar"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/retakeBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/thumb_bg"
+                android:gravity="center"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="↺  Repetir"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <FrameLayout
             android:id="@+id/composition"
             android:layout_width="match_parent"
@@ -86,25 +169,22 @@
             android:layout_weight="1"
             android:background="#000000">
 
-            <LinearLayout
+            <!-- Foto de la cámara trasera, a pantalla completa -->
+            <ImageView
+                android:id="@+id/backImage"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical">
+                android:scaleType="centerCrop" />
 
-                <ImageView
-                    android:id="@+id/frontImage"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:scaleType="centerCrop" />
-
-                <ImageView
-                    android:id="@+id/backImage"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:scaleType="centerCrop" />
-            </LinearLayout>
+            <!-- Selfie (cámara delantera): se mueve y cambia de tamaño. El tamaño y la posición inicial se fijan en el código -->
+            <ImageView
+                android:id="@+id/frontImage"
+                android:layout_width="120dp"
+                android:layout_height="160dp"
+                android:layout_gravity="bottom|start"
+                android:background="@drawable/pip_bg"
+                android:padding="3dp"
+                android:scaleType="centerCrop" />
 
             <FrameLayout
                 android:id="@+id/stickerLayer"
@@ -112,11 +192,35 @@
                 android:layout_height="match_parent" />
         </FrameLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tamaño del selfie"
+                android:textColor="#BBBBBB"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/sizeSeek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="220"
+                android:progress="60" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingStart="12dp"
-            android:paddingTop="6dp"
+            android:paddingTop="2dp"
             android:text="Filtros"
             android:textColor="#BBBBBB"
             android:textSize="12sp" />
@@ -139,8 +243,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:text="Sombreros y accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)"
+            android:paddingTop="4dp"
+            android:text="Accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)"
             android:textColor="#BBBBBB"
             android:textSize="12sp" />
 
@@ -153,6 +257,7 @@
                 android:id="@+id/hatRow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp" />
@@ -165,18 +270,10 @@
             android:padding="8dp">
 
             <Button
-                android:id="@+id/retakeBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Repetir"
-                android:textAllCaps="false" />
-
-            <Button
                 android:id="@+id/clearStickersBtn"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1.4"
+                android:layout_weight="1"
                 android:text="Quitar accesorios"
                 android:textAllCaps="false" />
 
@@ -188,5 +285,79 @@
                 android:text="Guardar"
                 android:textAllCaps="false" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- PANTALLA DE GALERÍA (con el banner abajo) -->
+    <LinearLayout
+        android:id="@+id/galleryScreen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#121212"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/galleryBack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/thumb_bg"
+                android:contentDescription="Volver"
+                android:gravity="center"
+                android:text="←"
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:text="Galería"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <GridView
+                android:id="@+id/galleryGrid"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:horizontalSpacing="2dp"
+                android:numColumns="3"
+                android:stretchMode="columnWidth"
+                android:verticalSpacing="2dp" />
+
+            <TextView
+                android:id="@+id/galleryEmpty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="Aún no hay fotos ni vídeos"
+                android:textColor="#BBBBBB"
+                android:textSize="16sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/bannerContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#000000"
+            android:minHeight="50dp" />
     </LinearLayout>
 </FrameLayout>

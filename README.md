@@ -1,14 +1,27 @@
 # Dual Camera
 
-App Android que usa la cámara trasera y la frontal a la vez y guarda una foto con las dos.
+App Android que hace dos fotos seguidas: primero con la cámara delantera (selfie) y luego con la trasera.
+El selfie queda sobre la foto trasera, abajo a la izquierda; se puede arrastrar a cualquier sitio y cambiar de
+tamaño (pellizcando o con la barra "Tamaño del selfie"). Después puedes aplicar un filtro, añadir accesorios
+(orejas de animales, sombreros…) y guardar el resultado en la galería (carpeta Pictures/DualCamera).
 
-- Si el móvil admite dos cámaras simultáneas, se ve la trasera a pantalla completa y la frontal en una ventana pequeña. La foto sale con las dos.
-- Si no las admite, la app usa solo la cámara trasera.
-- Las fotos se guardan en Imágenes/DualCamera.
+También tiene modo **Vídeo**: graba un vídeo con la cámara delantera y luego otro con la trasera
+(se guardan como dos archivos en Movies/DualCamera).
 
-Requiere Android 11 (API 30) o superior.
+## Compilar el APK con GitHub Actions
+1. Sube todo el contenido de este proyecto a la rama `main` del repositorio.
+2. En GitHub: pestaña **Actions** → **Build APK** (se ejecuta solo con cada push, o con "Run workflow").
+3. Cuando termine, abre la ejecución y descarga el artefacto **DualCamera-debug-apk** (contiene el APK).
 
-## Compilar
+## Anuncios (AdMob)
+- ID de la app: ya está en `AndroidManifest.xml`.
+- Los IDs de las unidades de anuncio están en `app/src/main/java/com/dualcamera/app/AdsConfig.kt`.
+  Mientras `USE_TEST_ADS = true` se usan anuncios de prueba de Google.
+- Antes de publicar: pega los IDs reales de las unidades (llevan "/" en medio) y pon `USE_TEST_ADS = false`.
+- Anuncio de inicio (App open): al abrir la app. Banner: en la pantalla de la galería.
 
-Cada `push` a `main` compila un APK de pruebas con GitHub Actions.
-Descárgalo en la pestaña Actions, dentro de Artifacts > app-debug.
+## Requisitos
+Android 10 (API 29) o superior.
+
+## Icono
+El icono (dos cámaras) está en `app/src/main/res/drawable/ic_launcher_foreground.xml`.
