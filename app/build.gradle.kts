@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.dualcamera.app"
+    namespace = "com.espinosag.dualcamera"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.dualcamera.app"
+        applicationId = "com.espinosag.dualcamera"
         minSdk = 29
         targetSdk = 34
         versionCode = 5
