@@ -959,9 +959,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Texto suelto (por ejemplo "2027") como accesorio. */
-    private fun addTextSticker(text: String) {
+    private fun addTextSticker(text: String, tag: String? = null) {
         val tv = TextView(this)
         tv.text = text
+        tv.tag = tag ?: when {
+            text == "2027" || text == str(R.string.sticker_happy_ny) -> "ny_text"
+            text == str(R.string.sticker_merry_xmas) -> "xmas_text"
+            else -> null
+        }
         tv.textSize = 30f
         tv.typeface = Typeface.DEFAULT_BOLD
         tv.setTextColor(Color.parseColor("#FFD54F"))
@@ -1003,6 +1008,12 @@ class MainActivity : AppCompatActivity() {
     private fun addEars(res: Int) {
         val iv = ImageView(this)
         iv.setImageResource(res)
+        iv.tag = when (res) {
+            R.drawable.santa_hat -> "santa_hat"
+            R.drawable.party_hat -> "party_hat"
+            R.drawable.reindeer_antlers -> "reindeer_antlers"
+            else -> null
+        }
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
         iv.alpha = 1f
         iv.layoutParams = FrameLayout.LayoutParams(dp(170), dp(110), Gravity.CENTER)
@@ -1576,7 +1587,9 @@ class MainActivity : AppCompatActivity() {
         playerSurface = null
     }
 
-    /** Dibuja el selfie y los accesorios (sin el vídeo) en una imagen transparente del tamaño del vídeo. */
+    private val animatedTags = setOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers")
+
+    /** Dibuja el selfie y los accesorios estáticos (sin el vídeo ni los animados) en una imagen transparente. */
     private fun buildOverlayBitmap(outW: Int, outH: Int): Bitmap? {
         val w = composition.width
         val h = composition.height
@@ -1586,11 +1599,23 @@ class MainActivity : AppCompatActivity() {
         canvas.scale(outW.toFloat() / w, outH.toFloat() / h)
         val oldBg = composition.background
         val oldVis = videoTexture.visibility
+        val hiddenViews = mutableListOf<Pair<View, Int>>()
+        for (i in 0 until stickerLayer.childCount) {
+            val child = stickerLayer.getChildAt(i)
+            val tag = child.tag as? String
+            if (tag != null && tag in animatedTags) {
+                hiddenViews.add(child to child.visibility)
+                child.visibility = View.INVISIBLE
+            }
+        }
         composition.background = null
         videoTexture.visibility = View.INVISIBLE
         composition.draw(canvas)
         videoTexture.visibility = oldVis
         composition.background = oldBg
+        for ((child, vis) in hiddenViews) {
+            child.visibility = vis
+        }
         return bmp
     }
 
@@ -1890,17 +1915,19 @@ class MainActivity : AppCompatActivity() {
         for (i in 0 until parent.childCount) {
             val v = parent.getChildAt(i)
             val tag = v.tag as? String ?: continue
-            if (tag in listOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers")) {
-                val bmp = Bitmap.createBitmap(
-                    v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888
-                )
+            if (tag in animatedTags) {
+                val vw = v.width.coerceAtLeast(1)
+                val vh = v.height.coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(vw, vh, Bitmap.Config.ARGB_8888)
                 val c = android.graphics.Canvas(bmp)
                 v.draw(c)
-                val scaled = Bitmap.createScaledBitmap(
-                    bmp, (v.width * sx).toInt().coerceAtLeast(1), (v.height * sy).toInt().coerceAtLeast(1), true
-                )
-                val x = v.x * sx
-                val y = v.y * sy
+                val targetW = (vw * v.scaleX * sx).toInt().coerceAtLeast(1)
+                val targetH = (vh * v.scaleY * sy).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(bmp, targetW, targetH, true)
+                val centerX = (v.left + vw / 2f + v.translationX) * sx
+                val centerY = (v.top + vh / 2f + v.translationY) * sy
+                val x = centerX - scaled.width / 2f
+                val y = centerY - scaled.height / 2f
                 val maxAngle = when (tag) {
                     "santa_hat", "party_hat" -> 6f
                     "reindeer_antlers" -> 4f
@@ -1915,8 +1942,8 @@ class MainActivity : AppCompatActivity() {
                         bitmap = scaled,
                         x = x,
                         y = y,
-                        pivotX = x + scaled.width / 2f,
-                        pivotY = y + scaled.height / 2f,
+                        pivotX = centerX,
+                        pivotY = centerY,
                         baseRotation = v.rotation,
                         maxAngleDeg = maxAngle,
                         scaleAmp = scaleAmp,
