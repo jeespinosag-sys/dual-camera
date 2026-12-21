@@ -71,7 +71,7 @@
     <string name="toast_deleted">Deleted ✅</string>
     <string name="toast_delete_fail">Could not delete</string>
 
-    <string name="btn_remove_ads">🛒 No ads</string>
+    <string name="btn_remove_ads">🚫 Remove ads</string>
     <string name="toast_ads_removed">Thank you! Ads removed ✅</string>
     <string name="toast_purchase_fail">The purchase could not be completed</string>
     <string name="toast_billing_unavailable">The purchase is not available right now. Try again later (the app must be installed from Google Play).</string>

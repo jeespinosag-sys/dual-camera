@@ -19,12 +19,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.SurfaceTexture
-import android.animation.AnimatorSet
-import android.animation.ArgbEvaluator
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.graphics.Typeface
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
@@ -187,6 +182,7 @@ class MainActivity : AppCompatActivity() {
     private var adsRemoved = false // compra "Quitar anuncios"
     private var priceText: String? = null
     private lateinit var billing: BillingManager
+    private lateinit var removeAdsBtn: TextView
     private var appOpenAd: AppOpenAd? = null
     private var bannerView: AdView? = null
     private var bannerLoaded = false
@@ -364,6 +360,7 @@ class MainActivity : AppCompatActivity() {
         shutter = findViewById(R.id.shutter)
         galleryThumb = findViewById(R.id.galleryThumb)
         restartBtn = findViewById(R.id.restartBtn)
+        removeAdsBtn = findViewById(R.id.removeAdsBtn)
         modeRow = findViewById(R.id.modeRow)
         modePhoto = findViewById(R.id.modePhoto)
         modeVideo = findViewById(R.id.modeVideo)
@@ -510,6 +507,9 @@ class MainActivity : AppCompatActivity() {
                 else if (!cancelled) toast(str(R.string.toast_purchase_fail))
             }
         })
+        removeAdsBtn.setOnClickListener {
+            if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
+        }
         updateRemoveAdsBtn()
         if (!adsRemoved) setupConsentAndAds()
     }
@@ -958,14 +958,14 @@ class MainActivity : AppCompatActivity() {
         return b
     }
 
-    /** Texto suelto (por ejemplo "2027", "¡Feliz Navidad!", "¡Feliz Año Nuevo!") como accesorio animado. */
+    /** Texto suelto (por ejemplo "2027") como accesorio. */
     private fun addTextSticker(text: String) {
         val tv = TextView(this)
         tv.text = text
         tv.textSize = 30f
         tv.typeface = Typeface.DEFAULT_BOLD
         tv.setTextColor(Color.parseColor("#FFD54F"))
-        tv.setShadowLayer(12f, 0f, 0f, Color.parseColor("#FFFFD700"))
+        tv.setShadowLayer(8f, 0f, 3f, Color.BLACK)
         tv.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -973,7 +973,6 @@ class MainActivity : AppCompatActivity() {
         )
         tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(tv)
-        applyFestiveTextAnimation(tv, text)
     }
 
     private fun selectFilter(index: Int) {
@@ -1009,85 +1008,6 @@ class MainActivity : AppCompatActivity() {
         iv.layoutParams = FrameLayout.LayoutParams(dp(170), dp(110), Gravity.CENTER)
         iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(iv)
-        applyFestiveDrawableAnimation(iv, res)
-    }
-
-    private fun applyFestiveTextAnimation(tv: TextView, text: String) {
-        val isXmas = text == str(R.string.sticker_merry_xmas)
-        val isNewYear = text == str(R.string.sticker_happy_ny) || text == "2027"
-        if (!isXmas && !isNewYear) return
-
-        val pulseX = ObjectAnimator.ofFloat(tv, View.SCALE_X, 1f, 1.09f, 1f).apply {
-            duration = 1100L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-        }
-        val pulseY = ObjectAnimator.ofFloat(tv, View.SCALE_Y, 1f, 1.09f, 1f).apply {
-            duration = 1100L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-        }
-        val tilt = ObjectAnimator.ofFloat(tv, View.ROTATION, -4f, 4f, -4f).apply {
-            duration = if (isXmas) 1800L else 1400L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-        }
-
-        tv.setShadowLayer(14f, 0f, 0f, if (isXmas) 0xFFFFD700.toInt() else 0xFF00E5FF.toInt())
-        val colors = if (isXmas) {
-            intArrayOf(0xFFFF4D4D.toInt(), 0xFFFFD700.toInt(), 0xFF4CAF50.toInt(), 0xFFFF4D4D.toInt())
-        } else {
-            intArrayOf(0xFFFFD700.toInt(), 0xFFFFFFFF.toInt(), 0xFF00E5FF.toInt(), 0xFFFFD700.toInt())
-        }
-        ValueAnimator.ofObject(ArgbEvaluator(), colors[0], colors[1], colors[2], colors[3]).apply {
-            duration = 2200L
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { anim -> tv.setTextColor(anim.animatedValue as Int) }
-            start()
-        }
-
-        AnimatorSet().apply {
-            playTogether(pulseX, pulseY, tilt)
-            start()
-        }
-    }
-
-    private fun applyFestiveDrawableAnimation(iv: ImageView, res: Int) {
-        when (res) {
-            R.drawable.santa_hat, R.drawable.party_hat -> {
-                iv.pivotX = dp(85).toFloat()
-                iv.pivotY = dp(95).toFloat()
-                val bob = ObjectAnimator.ofFloat(iv, View.ROTATION, -7f, 7f, -7f).apply {
-                    duration = if (res == R.drawable.santa_hat) 1700L else 1200L
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                }
-                val bounceY = ObjectAnimator.ofFloat(iv, View.SCALE_Y, 1f, 1.07f, 1f).apply {
-                    duration = if (res == R.drawable.santa_hat) 1400L else 950L
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                }
-                val bounceX = ObjectAnimator.ofFloat(iv, View.SCALE_X, 1f, 0.96f, 1f).apply {
-                    duration = if (res == R.drawable.santa_hat) 1400L else 950L
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                }
-                AnimatorSet().apply {
-                    playTogether(bob, bounceY, bounceX)
-                    start()
-                }
-            }
-            R.drawable.reindeer_antlers -> {
-                iv.pivotX = dp(85).toFloat()
-                iv.pivotY = dp(98).toFloat()
-                ObjectAnimator.ofFloat(iv, View.ROTATION, -5f, 5f, -5f).apply {
-                    duration = 2000L
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                    start()
-                }
-            }
-        }
     }
 
     /**
@@ -1567,7 +1487,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateRemoveAdsBtn() {
-        // La opción "Sin anuncios" ahora vive en el desplegable de idiomas (showLangMenu)
+        removeAdsBtn.visibility = if (adsRemoved) View.GONE else View.VISIBLE
+        val price = priceText
+        removeAdsBtn.text = str(R.string.btn_remove_ads) + (if (price != null) " · " + price else "")
     }
 
     private fun setSaveEnabled(enabled: Boolean) {
@@ -1699,7 +1621,7 @@ class MainActivity : AppCompatActivity() {
         if (matrix != null) videoEffects.add(StaticRgbMatrix(toRgbMatrix(matrix)))
         videoEffects.add(
             OverlayEffect(
-                ImmutableList.of<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(overlay))
+                ImmutableList.of<TextureOverlay>(AnimatedFestiveOverlay(overlay, collectAnimatedOverlayItems(overlay.width, overlay.height)))
             )
         )
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src)))
@@ -1800,16 +1722,8 @@ class MainActivity : AppCompatActivity() {
         val popup = PopupMenu(this, langBtn)
         popup.menu.add(0, 1, 0, "🇪🇸  Español")
         popup.menu.add(0, 2, 1, "🇬🇧  English")
-        if (!adsRemoved) {
-            val priceSuffix = priceText?.let { " · $it" } ?: ""
-            popup.menu.add(1, 3, 2, str(R.string.btn_remove_ads) + priceSuffix)
-        }
         popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> setLanguage("es")
-                2 -> setLanguage("en")
-                3 -> if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
-            }
+            setLanguage(if (item.itemId == 1) "es" else "en")
             true
         }
         popup.show()
@@ -1903,4 +1817,115 @@ class MainActivity : AppCompatActivity() {
         // Para no repetir el anuncio de inicio si se recrea la pantalla
         private var appOpenShownInProcess = false
     }
+
+    private data class AnimatedOverlayItem(
+        val bitmap: Bitmap?,
+        val x: Float,
+        val y: Float,
+        val pivotX: Float,
+        val pivotY: Float,
+        val baseRotation: Float,
+        val maxAngleDeg: Float,
+        val scaleAmp: Float,
+        val periodMs: Long,
+        val text: String? = null,
+        val textPaint: android.graphics.Paint? = null,
+        val textColorCycle: IntArray? = null
+    )
+
+    private class AnimatedFestiveOverlay(
+        private val baseOverlay: Bitmap,
+        private val items: List<AnimatedOverlayItem>
+    ) : androidx.media3.effect.BitmapOverlay() {
+        private val frameBitmap = Bitmap.createBitmap(
+            baseOverlay.width, baseOverlay.height, Bitmap.Config.ARGB_8888
+        )
+        private val canvas = android.graphics.Canvas(frameBitmap)
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val evaluator = android.animation.ArgbEvaluator()
+
+        override fun getBitmap(presentationTimeUs: Long): Bitmap {
+            val ms = presentationTimeUs / 1000L
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            canvas.drawBitmap(baseOverlay, 0f, 0f, null)
+
+            for (item in items) {
+                val t = (ms % item.periodMs).toFloat() / item.periodMs
+                val wave = kotlin.math.sin(t * 2.0 * Math.PI).toFloat()
+
+                canvas.save()
+                canvas.translate(item.pivotX, item.pivotY)
+                canvas.rotate(item.baseRotation + wave * item.maxAngleDeg)
+                val s = 1f + wave * item.scaleAmp
+                canvas.scale(s, s)
+                canvas.translate(-item.pivotX, -item.pivotY)
+
+                if (item.textColorCycle != null && item.text != null && item.textPaint != null) {
+                    val cIdx = (t * item.textColorCycle.size).toInt() % item.textColorCycle.size
+                    val nextIdx = (cIdx + 1) % item.textColorCycle.size
+                    val localT = (t * item.textColorCycle.size) - cIdx
+                    val color = evaluator.evaluate(
+                        localT, item.textColorCycle[cIdx], item.textColorCycle[nextIdx]
+                    ) as Int
+                    item.textPaint.color = color
+                    canvas.drawText(item.text, item.x, item.y, item.textPaint)
+                } else if (item.bitmap != null) {
+                    canvas.drawBitmap(item.bitmap, item.x, item.y, paint)
+                }
+                canvas.restore()
+            }
+            return frameBitmap
+        }
+    }
+
+
+    private fun collectAnimatedOverlayItems(outW: Int, outH: Int): List<AnimatedOverlayItem> {
+        val list = mutableListOf<AnimatedOverlayItem>()
+        val parent = findViewById<android.view.ViewGroup>(R.id.rootLayout) ?: return list
+        val pw = parent.width.coerceAtLeast(1)
+        val ph = parent.height.coerceAtLeast(1)
+        val sx = outW.toFloat() / pw
+        val sy = outH.toFloat() / ph
+
+        for (i in 0 until parent.childCount) {
+            val v = parent.getChildAt(i)
+            val tag = v.tag as? String ?: continue
+            if (tag in listOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers")) {
+                val bmp = Bitmap.createBitmap(
+                    v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888
+                )
+                val c = android.graphics.Canvas(bmp)
+                v.draw(c)
+                val scaled = Bitmap.createScaledBitmap(
+                    bmp, (v.width * sx).toInt().coerceAtLeast(1), (v.height * sy).toInt().coerceAtLeast(1), true
+                )
+                val x = v.x * sx
+                val y = v.y * sy
+                val maxAngle = when (tag) {
+                    "santa_hat", "party_hat" -> 6f
+                    "reindeer_antlers" -> 4f
+                    else -> 2f
+                }
+                val scaleAmp = when (tag) {
+                    "xmas_text", "ny_text" -> 0.04f
+                    else -> 0.02f
+                }
+                list.add(
+                    AnimatedOverlayItem(
+                        bitmap = scaled,
+                        x = x,
+                        y = y,
+                        pivotX = x + scaled.width / 2f,
+                        pivotY = y + scaled.height / 2f,
+                        baseRotation = v.rotation,
+                        maxAngleDeg = maxAngle,
+                        scaleAmp = scaleAmp,
+                        periodMs = 1800L
+                    )
+                )
+            }
+        }
+        return list
+    }
+
 }
