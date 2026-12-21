@@ -11,8 +11,8 @@ android {
         applicationId = "com.dualcamera.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     buildTypes {
@@ -39,6 +39,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-video:$camerax")
+
+    // Compra "Quitar anuncios" (Google Play Billing; la versión 8 es la exigida ahora)
+    implementation("com.android.billingclient:billing:8.0.0")
 
     // Vídeo final con el selfie y los accesorios superpuestos
     val media3 = "1.3.1"

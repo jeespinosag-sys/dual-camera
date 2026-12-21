@@ -10,9 +10,9 @@
     <string name="label_size">Size</string>
     <string name="label_rotate">Rotate</string>
     <string name="label_filters">Filters</string>
-    <string name="label_accessories">Accessories (drag, pinch to resize, double-tap to remove)</string>
+    <string name="label_accessories">Accessories: drag, pinch to resize and <b>double-tap to remove</b></string>
     <string name="btn_clear_acc">Remove accessories</string>
-    <string name="btn_save">Save</string>
+    <string name="btn_save">✔  Save</string>
     <string name="gallery_title">Gallery</string>
     <string name="gallery_empty">No photos or videos yet</string>
     <string name="desc_gallery">Gallery</string>
@@ -61,4 +61,18 @@
     <string name="toast_processing">Processing the video… this may take a moment</string>
     <string name="toast_export_fail">Could not process the video (error %1$d)</string>
     <string name="toast_video_saved">Video saved to the gallery ✅</string>
+
+    <string name="gallery_hint">Press and hold a photo or video to delete it</string>
+    <string name="delete_title">Delete?</string>
+    <string name="delete_msg_photo">This photo will be deleted from your phone.</string>
+    <string name="delete_msg_video">This video will be deleted from your phone.</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="toast_deleted">Deleted ✅</string>
+    <string name="toast_delete_fail">Could not delete</string>
+
+    <string name="btn_remove_ads">🚫 Remove ads</string>
+    <string name="toast_ads_removed">Thank you! Ads removed ✅</string>
+    <string name="toast_purchase_fail">The purchase could not be completed</string>
+    <string name="toast_billing_unavailable">The purchase is not available right now. Try again later (the app must be installed from Google Play).</string>
 </resources>

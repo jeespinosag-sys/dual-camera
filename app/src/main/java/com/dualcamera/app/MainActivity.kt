@@ -3,9 +3,11 @@ package com.dualcamera.app
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
+import android.app.RecoverableSecurityException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -21,6 +23,7 @@ import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -46,6 +49,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -85,6 +90,8 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -120,7 +127,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sizeSeek: SeekBar
     private lateinit var filterRow: LinearLayout
     private lateinit var hatRow: LinearLayout
-    private lateinit var saveBtn: Button
+    private lateinit var saveBtn: TextView
+    private lateinit var galleryHint: TextView
     private lateinit var galleryGrid: GridView
     private lateinit var galleryEmpty: TextView
     private lateinit var bannerContainer: FrameLayout
@@ -134,7 +142,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var accLabel: TextView
     private lateinit var galleryTitle: TextView
     private lateinit var retakeBtn: TextView
-    private lateinit var clearBtn: Button
     private lateinit var videoTexture: TextureView
     private lateinit var catRow: LinearLayout
     private lateinit var topRow: LinearLayout
@@ -172,6 +179,10 @@ class MainActivity : AppCompatActivity() {
     // Anuncios
     private val launchTime = SystemClock.elapsedRealtime()
     private var adsInitialized = false
+    private var adsRemoved = false // compra "Quitar anuncios"
+    private var priceText: String? = null
+    private lateinit var billing: BillingManager
+    private lateinit var removeAdsBtn: TextView
     private var appOpenAd: AppOpenAd? = null
     private var bannerView: AdView? = null
     private var bannerLoaded = false
@@ -180,6 +191,23 @@ class MainActivity : AppCompatActivity() {
     private class GalleryItem(val uri: Uri, val video: Boolean)
 
     private var galleryItems: List<GalleryItem> = emptyList()
+    private var pendingDelete: GalleryItem? = null
+    private var interstitial: InterstitialAd? = null
+    private var interstitialLoading = false
+
+    // Confirmación del sistema para borrar fotos/vídeos que no creó esta instalación
+    private val deleteLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            val item = pendingDelete
+            pendingDelete = null
+            if (item != null && result.resultCode == RESULT_OK) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    afterDelete(item) // el sistema ya lo ha borrado
+                } else {
+                    deleteItem(item) // Android 10: ya hay permiso, se borra ahora
+                }
+            }
+        }
 
     private class Filter(val nameRes: Int, val matrix: ColorMatrix?)
 
@@ -332,6 +360,7 @@ class MainActivity : AppCompatActivity() {
         shutter = findViewById(R.id.shutter)
         galleryThumb = findViewById(R.id.galleryThumb)
         restartBtn = findViewById(R.id.restartBtn)
+        removeAdsBtn = findViewById(R.id.removeAdsBtn)
         modeRow = findViewById(R.id.modeRow)
         modePhoto = findViewById(R.id.modePhoto)
         modeVideo = findViewById(R.id.modeVideo)
@@ -356,7 +385,7 @@ class MainActivity : AppCompatActivity() {
         accLabel = findViewById(R.id.accLabel)
         galleryTitle = findViewById(R.id.galleryTitle)
         retakeBtn = findViewById(R.id.retakeBtn)
-        clearBtn = findViewById(R.id.clearStickersBtn)
+        galleryHint = findViewById(R.id.galleryHint)
         videoTexture = findViewById(R.id.videoTexture)
         catRow = findViewById(R.id.catRow)
         topRow = findViewById(R.id.topRow)
@@ -371,8 +400,11 @@ class MainActivity : AppCompatActivity() {
         retakeBtn.setOnClickListener { restart() }
         langBtn.setOnClickListener { showLangMenu() }
         findViewById<View>(R.id.galleryBack).setOnClickListener { closeGallery() }
-        clearBtn.setOnClickListener { stickerLayer.removeAllViews() }
         saveBtn.setOnClickListener { saveResult() }
+        galleryGrid.setOnItemLongClickListener { _, _, position, _ ->
+            galleryItems.getOrNull(position)?.let { confirmDelete(it) }
+            true
+        }
         galleryGrid.setOnItemClickListener { _, _, position, _ ->
             galleryItems.getOrNull(position)?.let { openItem(it) }
         }
@@ -459,7 +491,27 @@ class MainActivity : AppCompatActivity() {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
 
-        setupConsentAndAds()
+        adsRemoved = getSharedPreferences("dual_camera", MODE_PRIVATE).getBoolean("ads_removed", false)
+        billing = BillingManager(this, object : BillingManager.Listener {
+            override fun onAdsRemovedChanged(removed: Boolean) {
+                setAdsRemoved(removed)
+            }
+
+            override fun onPriceLoaded(price: String) {
+                priceText = price
+                updateRemoveAdsBtn()
+            }
+
+            override fun onPurchaseFinished(success: Boolean, cancelled: Boolean) {
+                if (success) toast(str(R.string.toast_ads_removed))
+                else if (!cancelled) toast(str(R.string.toast_purchase_fail))
+            }
+        })
+        removeAdsBtn.setOnClickListener {
+            if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
+        }
+        updateRemoveAdsBtn()
+        if (!adsRemoved) setupConsentAndAds()
     }
 
     override fun onResume() {
@@ -473,6 +525,7 @@ class MainActivity : AppCompatActivity() {
         }
         bannerView?.resume()
         maybeShowAppOpen()
+        billing.connect() // comprueba la compra y el precio
     }
 
     override fun onPause() {
@@ -495,6 +548,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         transformer?.cancel()
+        billing.end()
         releasePlayer()
         bannerView?.destroy()
         worker.shutdown()
@@ -763,6 +817,7 @@ class MainActivity : AppCompatActivity() {
         resultScreen.visibility = View.VISIBLE
         shutter.isEnabled = true
         updateOrientationLock()
+        loadInterstitial()
         compositionHolder.post { fitComposition() }
     }
 
@@ -1063,14 +1118,15 @@ class MainActivity : AppCompatActivity() {
         canvas.scale(scale, scale)
         composition.draw(canvas)
 
-        saveBtn.isEnabled = false
+        setSaveEnabled(false)
         worker.execute {
             val uri = saveToGallery(bmp)
             runOnUiThread {
-                saveBtn.isEnabled = true
+                setSaveEnabled(true)
                 if (uri != null) {
                     toast(str(R.string.toast_photo_saved))
                     galleryThumb.setImageBitmap(Bitmap.createScaledBitmap(bmp, 160, (160f * h / w).toInt(), true))
+                    showInterstitialAfterSave()
                 } else {
                     toast(str(R.string.toast_photo_save_fail))
                 }
@@ -1162,6 +1218,52 @@ class MainActivity : AppCompatActivity() {
         galleryScreen.visibility = View.GONE
         updateOrientationLock()
         loadLastThumbnail()
+    }
+
+    private fun confirmDelete(item: GalleryItem) {
+        AlertDialog.Builder(this)
+            .setTitle(str(R.string.delete_title))
+            .setMessage(str(if (item.video) R.string.delete_msg_video else R.string.delete_msg_photo))
+            .setPositiveButton(str(R.string.btn_delete)) { _, _ -> deleteItem(item) }
+            .setNegativeButton(str(R.string.btn_cancel), null)
+            .show()
+    }
+
+    private fun deleteItem(item: GalleryItem) {
+        try {
+            val rows = contentResolver.delete(item.uri, null, null)
+            if (rows > 0) afterDelete(item) else toast(str(R.string.toast_delete_fail))
+        } catch (e: SecurityException) {
+            // No es un archivo de esta instalación: se pide permiso al usuario
+            try {
+                val sender: IntentSender? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    MediaStore.createDeleteRequest(contentResolver, listOf(item.uri)).intentSender
+                } else {
+                    (e as? RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
+                }
+                if (sender != null) {
+                    pendingDelete = item
+                    deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                } else {
+                    toast(str(R.string.toast_delete_fail))
+                }
+            } catch (e2: Exception) {
+                toast(str(R.string.toast_delete_fail))
+            }
+        } catch (e: Exception) {
+            toast(str(R.string.toast_delete_fail))
+        }
+    }
+
+    private fun afterDelete(item: GalleryItem) {
+        val pos = galleryGrid.firstVisiblePosition
+        val items = galleryItems.filter { it.uri != item.uri }
+        galleryItems = items
+        galleryGrid.adapter = GalleryAdapter(items)
+        galleryGrid.setSelection(pos)
+        galleryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        toast(str(R.string.toast_deleted))
+        if (items.isEmpty()) galleryThumb.setImageDrawable(null) else loadLastThumbnail()
     }
 
     private fun openItem(item: GalleryItem) {
@@ -1257,15 +1359,59 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initAds() {
-        if (adsInitialized) return
+        if (adsInitialized || adsRemoved) return
         adsInitialized = true
         MobileAds.initialize(this) {}
         loadAppOpen()
+        loadInterstitial()
         if (galleryScreen.visibility == View.VISIBLE) loadBanner()
     }
 
+    /** Anuncio a pantalla completa que sale justo después de guardar. */
+    private fun loadInterstitial() {
+        if (!adsInitialized || adsRemoved || interstitial != null || interstitialLoading) return
+        interstitialLoading = true
+        InterstitialAd.load(
+            this,
+            AdsConfig.interstitialUnit,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    interstitial = ad
+                    interstitialLoading = false
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    interstitial = null
+                    interstitialLoading = false
+                }
+            }
+        )
+    }
+
+    private fun showInterstitialAfterSave() {
+        if (adsRemoved) return
+        val ad = interstitial
+        if (ad == null) {
+            loadInterstitial()
+            return
+        }
+        if (isFinishing) return
+        interstitial = null
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                loadInterstitial()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                loadInterstitial()
+            }
+        }
+        ad.show(this)
+    }
+
     private fun loadAppOpen() {
-        if (appOpenShownInProcess) return
+        if (appOpenShownInProcess || adsRemoved) return
         AppOpenAd.load(
             this,
             AdsConfig.appOpenUnit,
@@ -1286,7 +1432,7 @@ class MainActivity : AppCompatActivity() {
     /** Anuncio de inicio: solo al abrir la app (una vez por arranque) y si carga rápido. */
     private fun maybeShowAppOpen() {
         val ad = appOpenAd ?: return
-        if (appOpenShownInProcess || isFinishing) return
+        if (appOpenShownInProcess || isFinishing || adsRemoved) return
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         if (SystemClock.elapsedRealtime() - launchTime > 10_000) {
             appOpenAd = null
@@ -1303,7 +1449,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Banner de la galería. */
     private fun loadBanner() {
-        if (!adsInitialized || bannerLoaded) return
+        if (!adsInitialized || bannerLoaded || adsRemoved) return
         bannerLoaded = true
         val v = AdView(this)
         v.setAdSize(AdSize.BANNER)
@@ -1319,6 +1465,36 @@ class MainActivity : AppCompatActivity() {
         )
         bannerView = v
         v.loadAd(AdRequest.Builder().build())
+    }
+
+    /** Guarda si el usuario ha comprado "Quitar anuncios" y apaga o reactiva los anuncios. */
+    private fun setAdsRemoved(removed: Boolean) {
+        if (removed != adsRemoved) {
+            adsRemoved = removed
+            getSharedPreferences("dual_camera", MODE_PRIVATE).edit().putBoolean("ads_removed", removed).apply()
+            if (removed) {
+                interstitial = null
+                appOpenAd = null
+                bannerView?.destroy()
+                bannerView = null
+                bannerLoaded = false
+                bannerContainer.removeAllViews()
+            } else if (!adsInitialized) {
+                setupConsentAndAds()
+            }
+        }
+        updateRemoveAdsBtn()
+    }
+
+    private fun updateRemoveAdsBtn() {
+        removeAdsBtn.visibility = if (adsRemoved) View.GONE else View.VISIBLE
+        val price = priceText
+        removeAdsBtn.text = str(R.string.btn_remove_ads) + (if (price != null) " · " + price else "")
+    }
+
+    private fun setSaveEnabled(enabled: Boolean) {
+        saveBtn.isEnabled = enabled
+        saveBtn.alpha = if (enabled) 1f else 0.5f
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -1361,6 +1537,7 @@ class MainActivity : AppCompatActivity() {
         resultScreen.visibility = View.VISIBLE
         shutter.isEnabled = true
         updateOrientationLock()
+        loadInterstitial()
         compositionHolder.post { fitComposition() }
         if (videoTexture.isAvailable) startPlayer()
     }
@@ -1452,7 +1629,7 @@ class MainActivity : AppCompatActivity() {
             .build()
 
         exporting = true
-        saveBtn.isEnabled = false
+        setSaveEnabled(false)
         saveBtn.text = str(R.string.btn_processing)
         toast(str(R.string.toast_processing))
         try {
@@ -1483,7 +1660,7 @@ class MainActivity : AppCompatActivity() {
         if (errorCode != null) {
             out.delete()
             exporting = false
-            saveBtn.isEnabled = true
+            setSaveEnabled(true)
             saveBtn.text = str(R.string.btn_save)
             toast(str(R.string.toast_export_fail, errorCode))
             return
@@ -1493,11 +1670,12 @@ class MainActivity : AppCompatActivity() {
             out.delete()
             runOnUiThread {
                 exporting = false
-                saveBtn.isEnabled = true
+                setSaveEnabled(true)
                 saveBtn.text = str(R.string.btn_save)
                 if (uri != null) {
                     toast(str(R.string.toast_video_saved))
                     loadLastThumbnail()
+                    showInterstitialAfterSave()
                 } else {
                     toast(str(R.string.toast_video_copy_fail))
                 }
@@ -1510,7 +1688,7 @@ class MainActivity : AppCompatActivity() {
         transformer = null
         if (exporting) {
             exporting = false
-            saveBtn.isEnabled = true
+            setSaveEnabled(true)
             saveBtn.text = str(R.string.btn_save)
         }
     }
@@ -1563,14 +1741,15 @@ class MainActivity : AppCompatActivity() {
     private fun applyLanguage() {
         langBtn.text = if (lang == "es") "🇪🇸 ▾" else "🇬🇧 ▾"
         restartBtn.text = str(R.string.btn_repeat_x)
+        updateRemoveAdsBtn()
         modePhoto.text = str(R.string.mode_photo)
         modeVideo.text = str(R.string.mode_video)
         retakeBtn.text = str(R.string.btn_retake)
         sizeLabel.text = str(R.string.label_size)
         rotLabel.text = str(R.string.label_rotate)
         filtersLabel.text = str(R.string.label_filters)
-        accLabel.text = str(R.string.label_accessories)
-        clearBtn.text = str(R.string.btn_clear_acc)
+        accLabel.text = langCtx.getText(R.string.label_accessories)
+        galleryHint.text = str(R.string.gallery_hint)
         saveBtn.text = str(R.string.btn_save)
         galleryTitle.text = str(R.string.gallery_title)
         galleryEmpty.text = str(R.string.gallery_empty)

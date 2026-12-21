@@ -77,6 +77,24 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Quitar anuncios (compra única) -->
+        <TextView
+            android:id="@+id/removeAdsBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="100dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/label_bg"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp"
+            android:text="🚫 Quitar anuncios"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
         <!-- Selector Foto / Vídeo -->
         <LinearLayout
             android:id="@+id/modeRow"
@@ -186,6 +204,20 @@
                 android:paddingStart="18dp"
                 android:paddingEnd="18dp"
                 android:text="↺  Repetir"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/saveBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/thumb_bg"
+                android:gravity="center"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="✔  Guardar"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -308,7 +340,7 @@
             android:paddingStart="12dp"
             android:id="@+id/accLabel"
             android:paddingTop="4dp"
-            android:text="Accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)"
+            android:text="Accesorios: arrastra, pellizca para el tamaño y doble toque para quitar"
             android:textColor="#BBBBBB"
             android:textSize="12sp" />
 
@@ -341,28 +373,9 @@
                 android:paddingEnd="8dp" />
         </HorizontalScrollView>
 
-        <LinearLayout
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:padding="8dp">
-
-            <Button
-                android:id="@+id/clearStickersBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Quitar accesorios"
-                android:textAllCaps="false" />
-
-            <Button
-                android:id="@+id/saveBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Guardar"
-                android:textAllCaps="false" />
-        </LinearLayout>
+            android:layout_height="8dp" />
     </LinearLayout>
 
     <!-- PANTALLA DE GALERÍA (con el banner abajo) -->
@@ -406,6 +419,17 @@
                 android:textSize="20sp"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/galleryHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:text="Mantén pulsado una foto o vídeo para eliminarlo"
+            android:textColor="#BBBBBB"
+            android:textSize="12sp" />
 
         <FrameLayout
             android:layout_width="match_parent"

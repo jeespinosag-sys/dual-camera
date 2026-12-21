@@ -14,13 +14,19 @@ object AdsConfig {
 
     private const val TEST_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"
     private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
+    private const val TEST_INTERSTITIAL = "ca-app-pub-8946275601166136/4127386490"
 
     private const val REAL_APP_OPEN = "PEGAR_AQUI_ID_UNIDAD_APP_OPEN"
     private const val REAL_BANNER = "PEGAR_AQUI_ID_UNIDAD_BANNER_GALERIA"
+    private const val REAL_INTERSTITIAL = "PEGAR_AQUI_ID_UNIDAD_INTERSTICIAL_GUARDAR"
 
     val appOpenUnit: String
         get() = if (USE_TEST_ADS) TEST_APP_OPEN else REAL_APP_OPEN
 
     val bannerUnit: String
         get() = if (USE_TEST_ADS) TEST_BANNER else REAL_BANNER
+
+    /** Anuncio a pantalla completa que sale al guardar una foto o un vídeo. */
+    val interstitialUnit: String
+        get() = if (USE_TEST_ADS) TEST_INTERSTITIAL else REAL_INTERSTITIAL
 }

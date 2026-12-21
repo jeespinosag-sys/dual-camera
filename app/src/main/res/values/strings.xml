@@ -10,9 +10,9 @@
     <string name="label_size">Tamaño</string>
     <string name="label_rotate">Giro</string>
     <string name="label_filters">Filtros</string>
-    <string name="label_accessories">Accesorios (arrastra, pellizca para el tamaño, doble toque para quitar)</string>
+    <string name="label_accessories">Accesorios: arrastra, pellizca para el tamaño y <b>doble toque para quitar</b></string>
     <string name="btn_clear_acc">Quitar accesorios</string>
-    <string name="btn_save">Guardar</string>
+    <string name="btn_save">✔  Guardar</string>
     <string name="gallery_title">Galería</string>
     <string name="gallery_empty">Aún no hay fotos ni vídeos</string>
     <string name="desc_gallery">Galería</string>
@@ -61,4 +61,18 @@
     <string name="toast_processing">Procesando el vídeo… puede tardar un poco</string>
     <string name="toast_export_fail">No se pudo procesar el vídeo (error %1$d)</string>
     <string name="toast_video_saved">Vídeo guardado en la galería ✅</string>
+
+    <string name="gallery_hint">Mantén pulsado una foto o vídeo para eliminarlo</string>
+    <string name="delete_title">¿Eliminar?</string>
+    <string name="delete_msg_photo">Esta foto se borrará del móvil.</string>
+    <string name="delete_msg_video">Este vídeo se borrará del móvil.</string>
+    <string name="btn_delete">Eliminar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="toast_deleted">Eliminado ✅</string>
+    <string name="toast_delete_fail">No se pudo eliminar</string>
+
+    <string name="btn_remove_ads">🚫 Quitar anuncios</string>
+    <string name="toast_ads_removed">¡Gracias! Anuncios quitados ✅</string>
+    <string name="toast_purchase_fail">No se pudo completar la compra</string>
+    <string name="toast_billing_unavailable">La compra no está disponible ahora. Inténtalo más tarde (la app debe estar instalada desde Google Play).</string>
 </resources>
