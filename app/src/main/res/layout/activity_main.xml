@@ -77,24 +77,6 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <!-- Quitar anuncios (compra única) -->
-        <TextView
-            android:id="@+id/removeAdsBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="100dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/label_bg"
-            android:paddingStart="14dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="8dp"
-            android:text="🚫 Quitar anuncios"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
         <!-- Selector Foto / Vídeo -->
         <LinearLayout
             android:id="@+id/modeRow"
