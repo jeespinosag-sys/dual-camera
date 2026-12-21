@@ -1881,7 +1881,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun collectAnimatedOverlayItems(outW: Int, outH: Int): List<AnimatedOverlayItem> {
         val list = mutableListOf<AnimatedOverlayItem>()
-        val parent = findViewById<android.view.ViewGroup>(R.id.rootLayout) ?: return list
+        val parent = stickerLayer
         val pw = parent.width.coerceAtLeast(1)
         val ph = parent.height.coerceAtLeast(1)
         val sx = outW.toFloat() / pw
