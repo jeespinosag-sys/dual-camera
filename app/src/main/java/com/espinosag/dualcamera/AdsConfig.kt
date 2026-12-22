@@ -8,8 +8,8 @@ package com.espinosag.dualcamera
  * publicación (release, la que genera GitHub Actions para Google Play) se usan los REALES.
  */
 object AdsConfig {
-    val USE_TEST_ADS: Boolean = BuildConfig.DEBUG
-
+    val USE_TEST_ADS: Boolean = true
+   /* val USE_TEST_ADS: Boolean = BuildConfig.DEBUG */
     private const val TEST_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"
     private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
     private const val TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"
