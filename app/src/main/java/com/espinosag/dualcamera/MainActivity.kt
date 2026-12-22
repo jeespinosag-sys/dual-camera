@@ -399,7 +399,7 @@ class MainActivity : AppCompatActivity() {
         modeVideo.setOnClickListener { setMode(true) }
         findViewById<View>(R.id.closeBtn).setOnClickListener { restart() }
         retakeBtn.setOnClickListener { restart() }
-        langBtn.setOnClickListener { showLangMenu() }
+        langBtn.setOnClickListener { showAdsMenu() }
         findViewById<View>(R.id.galleryBack).setOnClickListener { closeGallery() }
         saveBtn.setOnClickListener { saveResult() }
         galleryGrid.setOnItemLongClickListener { _, _, position, _ ->
@@ -792,6 +792,8 @@ class MainActivity : AppCompatActivity() {
         contentH = 0
         fitKey = ""
         step = 1
+        wiggleAnimators.forEach { it.cancel() }
+        wiggleAnimators.clear()
         stickerLayer.removeAllViews()
         selectFilter(0)
         resultScreen.visibility = View.GONE
@@ -966,7 +968,7 @@ class MainActivity : AppCompatActivity() {
         tv.tag = tag ?: when {
             text == "2027" || text == str(R.string.sticker_happy_ny) -> "ny_text"
             text == str(R.string.sticker_merry_xmas) -> "xmas_text"
-            else -> null
+            else -> "text_anim"
         }
         tv.textSize = 30f
         tv.typeface = Typeface.DEFAULT_BOLD
@@ -979,6 +981,7 @@ class MainActivity : AppCompatActivity() {
         )
         tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(tv)
+        maybeWiggle(tv)
     }
 
     private fun selectFilter(index: Int) {
@@ -996,6 +999,7 @@ class MainActivity : AppCompatActivity() {
     private fun addSticker(emoji: String) {
         val tv = TextView(this)
         tv.text = emoji
+        tv.tag = if (emoji in animatedHatEmojis) "hat_anim" else null
         tv.textSize = 64f
         tv.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1004,6 +1008,7 @@ class MainActivity : AppCompatActivity() {
         )
         tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(tv)
+        maybeWiggle(tv)
     }
 
     private fun addEars(res: Int) {
@@ -1020,6 +1025,7 @@ class MainActivity : AppCompatActivity() {
         iv.layoutParams = FrameLayout.LayoutParams(dp(170), dp(110), Gravity.CENTER)
         iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, false, null))
         stickerLayer.addView(iv)
+        maybeWiggle(iv)
     }
 
     /**
@@ -1499,7 +1505,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateRemoveAdsBtn() {
-        removeAdsBtn.visibility = View.GONE // acceso desde el desplegable de idioma
+        removeAdsBtn.visibility = View.GONE
+        langBtn.visibility = if (adsRemoved) View.GONE else View.VISIBLE
     }
 
     private fun setSaveEnabled(enabled: Boolean) {
@@ -1586,7 +1593,35 @@ class MainActivity : AppCompatActivity() {
         playerSurface = null
     }
 
-    private val animatedTags = setOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers")
+    private val animatedTags = setOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers", "hat_anim", "text_anim")
+    private val animatedHatEmojis = setOf("🎩", "👑", "🧢", "🤠", "🎓", "👒", "👲")
+    private val wiggleAnimators = mutableListOf<android.animation.ValueAnimator>()
+
+    /** Ángulo de balanceo; el mismo valor se usa en la vista previa y en el vídeo guardado. */
+    private fun wiggleAngle(tag: String?): Float = when (tag) {
+        "santa_hat", "party_hat", "hat_anim" -> 6f
+        "reindeer_antlers" -> 4f
+        else -> 2f
+    }
+
+    private fun maybeWiggle(v: View) {
+        val tag = v.tag as? String ?: return
+        if (tag in animatedTags) startWiggle(v, wiggleAngle(tag))
+    }
+
+    private fun startWiggle(v: View, maxAngle: Float) {
+        val a = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1800L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                v.rotation = kotlin.math.sin(t * 2.0 * Math.PI).toFloat() * maxAngle
+            }
+        }
+        wiggleAnimators.add(a)
+        a.start()
+    }
 
     /** Dibuja el selfie y los accesorios estáticos (sin el vídeo ni los animados) en una imagen transparente. */
     private fun buildOverlayBitmap(outW: Int, outH: Int): Bitmap? {
@@ -1729,8 +1764,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Idioma
 
     private fun loadLang() {
-        val saved = getSharedPreferences("dual_camera", MODE_PRIVATE).getString("lang", null)
-        lang = saved ?: if (Locale.getDefault().language == "es") "es" else "en"
+        lang = if (Locale.getDefault().language == "es") "es" else "en"
         rebuildLangContext()
     }
 
@@ -1742,36 +1776,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun str(id: Int, vararg args: Any): String = langCtx.getString(id, *args)
 
-    private fun showLangMenu() {
+    private fun showAdsMenu() {
+        if (adsRemoved) return
         val popup = PopupMenu(this, langBtn)
-        popup.menu.add(0, 1, 0, "🇪🇸  Español")
-        popup.menu.add(0, 2, 1, "🇬🇧  English")
-        if (!adsRemoved) {
-            val price = priceText
-            popup.menu.add(0, 3, 2, "🛒  " + str(R.string.btn_remove_ads) + (if (price != null) " · " + price else ""))
-        }
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> setLanguage("es")
-                2 -> setLanguage("en")
-                3 -> if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
-            }
+        val price = priceText
+        popup.menu.add(0, 1, 0, str(R.string.btn_remove_ads) + (if (price != null) " · " + price else ""))
+        popup.setOnMenuItemClickListener {
+            if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
             true
         }
         popup.show()
     }
 
-    private fun setLanguage(newLang: String) {
-        if (newLang == lang) return
-        lang = newLang
-        getSharedPreferences("dual_camera", MODE_PRIVATE).edit().putString("lang", newLang).apply()
-        rebuildLangContext()
-        applyLanguage()
-    }
-
     /** Pone todos los textos de la pantalla en el idioma elegido. */
     private fun applyLanguage() {
-        langBtn.text = if (lang == "es") "🇪🇸 ▾" else "🇬🇧 ▾"
+        langBtn.text = "🛒"
         restartBtn.text = str(R.string.btn_repeat_x)
         updateRemoveAdsBtn()
         modePhoto.text = str(R.string.mode_photo)
@@ -1935,15 +1954,8 @@ class MainActivity : AppCompatActivity() {
                 val centerY = (v.top + vh / 2f + v.translationY) * sy
                 val x = centerX - scaled.width / 2f
                 val y = centerY - scaled.height / 2f
-                val maxAngle = when (tag) {
-                    "santa_hat", "party_hat" -> 6f
-                    "reindeer_antlers" -> 4f
-                    else -> 2f
-                }
-                val scaleAmp = when (tag) {
-                    "xmas_text", "ny_text" -> 0.04f
-                    else -> 0.02f
-                }
+                val maxAngle = wiggleAngle(tag)
+                val scaleAmp = 0f // la vista previa solo gira, así coincide con el vídeo
                 list.add(
                     AnimatedOverlayItem(
                         bitmap = scaled,
@@ -1951,7 +1963,7 @@ class MainActivity : AppCompatActivity() {
                         y = y,
                         pivotX = centerX,
                         pivotY = centerY,
-                        baseRotation = v.rotation,
+                        baseRotation = 0f,
                         maxAngleDeg = maxAngle,
                         scaleAmp = scaleAmp,
                         periodMs = 1800L
