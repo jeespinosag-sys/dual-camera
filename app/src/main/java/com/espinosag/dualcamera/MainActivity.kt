@@ -42,6 +42,7 @@ import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
@@ -124,7 +125,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stickerLayer: FrameLayout
     private lateinit var frontImage: ImageView
     private lateinit var backImage: ImageView
-    private lateinit var sizeSeek: SeekBar
+    private lateinit var checkSelfie: CheckBox
+    private lateinit var checkMain: CheckBox
+    private var applyToSelfie = true
+    private var applyToMain = true
     private lateinit var filterRow: LinearLayout
     private lateinit var hatRow: LinearLayout
     private lateinit var saveBtn: TextView
@@ -135,9 +139,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomBar: View
     private lateinit var langBtn: TextView
     private lateinit var compositionHolder: FrameLayout
-    private lateinit var rotateSeek: SeekBar
-    private lateinit var sizeLabel: TextView
-    private lateinit var rotLabel: TextView
     private lateinit var filtersLabel: TextView
     private lateinit var accLabel: TextView
     private lateinit var galleryTitle: TextView
@@ -373,7 +374,10 @@ class MainActivity : AppCompatActivity() {
         stickerLayer = findViewById(R.id.stickerLayer)
         frontImage = findViewById(R.id.frontImage)
         backImage = findViewById(R.id.backImage)
-        sizeSeek = findViewById(R.id.sizeSeek)
+        checkSelfie = findViewById(R.id.checkSelfie)
+        checkMain = findViewById(R.id.checkMain)
+        checkSelfie.setOnCheckedChangeListener { _, c -> applyToSelfie = c; applyFilters() }
+        checkMain.setOnCheckedChangeListener { _, c -> applyToMain = c; applyFilters() }
         filterRow = findViewById(R.id.filterRow)
         hatRow = findViewById(R.id.hatRow)
         saveBtn = findViewById(R.id.saveBtn)
@@ -383,9 +387,6 @@ class MainActivity : AppCompatActivity() {
         bottomBar = findViewById(R.id.bottomBar)
         langBtn = findViewById(R.id.langBtn)
         compositionHolder = findViewById(R.id.compositionHolder)
-        rotateSeek = findViewById(R.id.rotateSeek)
-        sizeLabel = findViewById(R.id.sizeLabel)
-        rotLabel = findViewById(R.id.rotLabel)
         filtersLabel = findViewById(R.id.filtersLabel)
         accLabel = findViewById(R.id.accLabel)
         galleryTitle = findViewById(R.id.galleryTitle)
@@ -422,39 +423,10 @@ class MainActivity : AppCompatActivity() {
             visibleItems().getOrNull(position)?.let { if (selecting) toggleSelected(it) else openItem(it) }
         }
 
-        // Giro del selfie con la barra deslizante (se pega a 0° cerca del centro)
-        rotateSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    val deg = progress - 180
-                    frontImage.rotation = if (abs(deg) <= 3) 0f else deg.toFloat()
-                    clampPip()
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar) {}
-        })
-
         // El composition se reajusta al formato de la foto (vertical u horizontal)
         compositionHolder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             compositionHolder.post { fitComposition() }
         }
-
-        // Tamaño del selfie con la barra deslizante
-        sizeSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    val s = (progress + 40) / 100f
-                    frontImage.scaleX = s
-                    frontImage.scaleY = s
-                    clampPip()
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar) {}
-        })
 
         // El selfie se arrastra con un dedo; con dos dedos se agranda/encoge y se gira
         frontImage.setOnTouchListener(
@@ -872,8 +844,6 @@ class MainActivity : AppCompatActivity() {
         frontImage.scaleX = 1f
         frontImage.scaleY = 1f
         frontImage.rotation = 0f
-        sizeSeek.progress = 60 // escala 1,0
-        rotateSeek.progress = 180 // giro 0°
         // El tamaño y el giro se aplican desde el centro del selfie
         frontImage.pivotX = pipW / 2f
         frontImage.pivotY = lp.height / 2f
@@ -903,11 +873,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncSeek() {
-        sizeSeek.progress = (frontImage.scaleX * 100f - 40f).toInt().coerceIn(0, 220)
-        var r = frontImage.rotation % 360f
-        if (r > 180f) r -= 360f
-        if (r < -180f) r += 360f
-        rotateSeek.progress = (r + 180f).toInt().coerceIn(0, 360)
     }
 
     private fun buildRows() {
@@ -998,14 +963,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectFilter(index: Int) {
         currentFilter = index
-        val matrix = filters[index].matrix
-        val f = if (matrix == null) null else ColorMatrixColorFilter(matrix)
-        frontImage.colorFilter = f
-        backImage.colorFilter = f
-        videoTexture.setLayerPaint(if (f == null) null else Paint().apply { colorFilter = f })
+        applyFilters()
         filterButtons.forEachIndexed { i, b ->
             b.setBackgroundColor(if (i == index) 0x55FFFFFF else Color.TRANSPARENT)
         }
+    }
+
+    /** Aplica el filtro actual solo al selfie y/o a la foto principal (o vídeo), según las casillas. */
+    private fun applyFilters() {
+        val matrix = filters[currentFilter].matrix
+        val f = if (matrix == null) null else ColorMatrixColorFilter(matrix)
+        frontImage.colorFilter = if (applyToSelfie) f else null
+        backImage.colorFilter = if (applyToMain) f else null
+        videoTexture.setLayerPaint(if (f == null || !applyToMain) null else Paint().apply { colorFilter = f })
     }
 
     private fun addSticker(emoji: String) {
@@ -1826,7 +1796,7 @@ class MainActivity : AppCompatActivity() {
 
         val videoEffects = ArrayList<Effect>()
         val matrix = filters[currentFilter].matrix
-        if (matrix != null) videoEffects.add(StaticRgbMatrix(toRgbMatrix(matrix)))
+        if (matrix != null && applyToMain) videoEffects.add(StaticRgbMatrix(toRgbMatrix(matrix)))
         videoEffects.add(
             OverlayEffect(
                 ImmutableList.of<TextureOverlay>(AnimatedFestiveOverlay(overlay, collectAnimatedOverlayItems(overlay.width, overlay.height)))
@@ -1945,8 +1915,8 @@ class MainActivity : AppCompatActivity() {
         modePhoto.text = str(R.string.mode_photo)
         modeVideo.text = str(R.string.mode_video)
         retakeBtn.text = str(R.string.btn_retake)
-        sizeLabel.text = str(R.string.label_size)
-        rotLabel.text = str(R.string.label_rotate)
+        checkSelfie.text = str(R.string.filter_selfie)
+        checkMain.text = str(R.string.filter_main)
         filtersLabel.text = str(R.string.label_filters)
         accLabel.text = langCtx.getText(R.string.label_accessories)
         galleryHint.text = str(R.string.gallery_hint)

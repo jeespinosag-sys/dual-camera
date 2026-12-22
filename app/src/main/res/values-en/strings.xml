@@ -80,4 +80,6 @@
     <string name="toast_ads_removed">Thank you! Ads removed ✅</string>
     <string name="toast_purchase_fail">The purchase could not be completed</string>
     <string name="toast_billing_unavailable">The purchase is not available right now. Try again later (the app must be installed from Google Play).</string>
+    <string name="filter_selfie">Selfie</string>
+    <string name="filter_main">Main</string>
 </resources>

@@ -80,4 +80,6 @@
     <string name="toast_ads_removed">¡Gracias! Anuncios quitados ✅</string>
     <string name="toast_purchase_fail">No se pudo completar la compra</string>
     <string name="toast_billing_unavailable">La compra no está disponible ahora. Inténtalo más tarde (la app debe estar instalada desde Google Play).</string>
+    <string name="filter_selfie">Selfie</string>
+    <string name="filter_main">Principal</string>
 </resources>

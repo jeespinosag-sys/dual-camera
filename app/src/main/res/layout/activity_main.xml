@@ -276,38 +276,24 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp">
 
-            <TextView
-                android:id="@+id/sizeLabel"
+            <CheckBox
+                android:id="@+id/checkSelfie"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tamaño"
-                android:textColor="#BBBBBB"
-                android:textSize="12sp" />
+                android:buttonTint="#FFD54F"
+                android:checked="true"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
 
-            <SeekBar
-                android:id="@+id/sizeSeek"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="220"
-                android:progress="60" />
-
-            <TextView
-                android:id="@+id/rotLabel"
+            <CheckBox
+                android:id="@+id/checkMain"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="Giro"
-                android:textColor="#BBBBBB"
-                android:textSize="12sp" />
-
-            <SeekBar
-                android:id="@+id/rotateSeek"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="360"
-                android:progress="180" />
+                android:layout_marginStart="16dp"
+                android:buttonTint="#FFD54F"
+                android:checked="true"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <TextView
