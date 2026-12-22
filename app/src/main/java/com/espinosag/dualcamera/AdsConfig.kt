@@ -3,14 +3,12 @@ package com.espinosag.dualcamera
 /**
  * Configuración de los anuncios.
  *
- * Mientras USE_TEST_ADS sea true se usan los anuncios de PRUEBA de Google (seguros para
- * desarrollar). Cuando la app esté publicada en Google Play y vinculada en AdMob:
- *   1) pega abajo los IDs REALES de cada unidad de anuncio (llevan una "/" en medio,
- *      por ejemplo ca-app-pub-8946275601166136/1234567890; NO son el ID de la app, que lleva "~"),
- *   2) cambia USE_TEST_ADS a false.
+ * En las builds de depuración (Android Studio, ejecutar en tu móvil) se usan los anuncios de
+ * PRUEBA de Google, para no hacer clic en tus propios anuncios por error. En la build de
+ * publicación (release, la que genera GitHub Actions para Google Play) se usan los REALES.
  */
 object AdsConfig {
-    const val USE_TEST_ADS = false
+    val USE_TEST_ADS: Boolean = BuildConfig.DEBUG
 
     private const val TEST_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"
     private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
