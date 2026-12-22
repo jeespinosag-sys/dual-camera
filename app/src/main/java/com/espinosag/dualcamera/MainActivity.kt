@@ -141,6 +141,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var filtersLabel: TextView
     private lateinit var accLabel: TextView
     private lateinit var galleryTitle: TextView
+    private lateinit var galleryTrash: TextView
+    private lateinit var galleryTabAll: TextView
+    private lateinit var galleryTabPhotos: TextView
+    private lateinit var galleryTabVideos: TextView
     private lateinit var retakeBtn: TextView
     private lateinit var videoTexture: TextureView
     private lateinit var catRow: LinearLayout
@@ -387,6 +391,10 @@ class MainActivity : AppCompatActivity() {
         galleryTitle = findViewById(R.id.galleryTitle)
         retakeBtn = findViewById(R.id.retakeBtn)
         galleryHint = findViewById(R.id.galleryHint)
+        galleryTrash = findViewById(R.id.galleryTrash)
+        galleryTabAll = findViewById(R.id.galleryTabAll)
+        galleryTabPhotos = findViewById(R.id.galleryTabPhotos)
+        galleryTabVideos = findViewById(R.id.galleryTabVideos)
         videoTexture = findViewById(R.id.videoTexture)
         catRow = findViewById(R.id.catRow)
         topRow = findViewById(R.id.topRow)
@@ -401,13 +409,17 @@ class MainActivity : AppCompatActivity() {
         retakeBtn.setOnClickListener { restart() }
         langBtn.setOnClickListener { showAdsMenu() }
         findViewById<View>(R.id.galleryBack).setOnClickListener { closeGallery() }
+        galleryTrash.setOnClickListener { confirmDeleteSelected() }
+        galleryTabAll.setOnClickListener { setFilter(0) }
+        galleryTabPhotos.setOnClickListener { setFilter(1) }
+        galleryTabVideos.setOnClickListener { setFilter(2) }
         saveBtn.setOnClickListener { saveResult() }
         galleryGrid.setOnItemLongClickListener { _, _, position, _ ->
-            galleryItems.getOrNull(position)?.let { confirmDelete(it) }
+            visibleItems().getOrNull(position)?.let { if (selecting) toggleSelected(it) else enterSelection(it) }
             true
         }
         galleryGrid.setOnItemClickListener { _, _, position, _ ->
-            galleryItems.getOrNull(position)?.let { openItem(it) }
+            visibleItems().getOrNull(position)?.let { if (selecting) toggleSelected(it) else openItem(it) }
         }
 
         // Giro del selfie con la barra deslizante (se pega a 0° cerca del centro)
@@ -455,7 +467,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    galleryScreen.visibility == View.VISIBLE -> closeGallery()
+                    galleryScreen.visibility == View.VISIBLE -> if (selecting) exitSelection() else closeGallery()
                     resultScreen.visibility == View.VISIBLE -> restart()
                     else -> finish()
                 }
@@ -1219,17 +1231,142 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openGallery() {
+        exitSelection()
+        updateTabs()
         galleryScreen.visibility = View.VISIBLE
         updateOrientationLock()
         worker.execute {
             val items = queryGallery()
             runOnUiThread {
                 galleryItems = items
-                galleryGrid.adapter = GalleryAdapter(items)
-                galleryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+                refreshGrid()
             }
         }
         loadBanner()
+    }
+
+    // --------------- Selección múltiple y filtros de la galería
+    private var galleryFilter = 0 // 0 = todo, 1 = fotos, 2 = vídeos
+    private var selecting = false
+    private val selected = LinkedHashSet<Uri>()
+
+    private val bulkDeleteLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            exitSelection()
+            reloadGallery()
+        }
+
+    private fun visibleItems(): List<GalleryItem> = when (galleryFilter) {
+        1 -> galleryItems.filter { !it.video }
+        2 -> galleryItems.filter { it.video }
+        else -> galleryItems
+    }
+
+    private fun refreshGrid() {
+        val items = visibleItems()
+        galleryGrid.adapter = GalleryAdapter(items)
+        galleryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        updateGalleryHeader()
+    }
+
+    private fun setFilter(f: Int) {
+        galleryFilter = f
+        exitSelection()
+        updateTabs()
+        refreshGrid()
+    }
+
+    private fun updateTabs() {
+        listOf(galleryTabAll, galleryTabPhotos, galleryTabVideos).forEachIndexed { i, tv ->
+            val on = i == galleryFilter
+            tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#888888"))
+            tv.setBackgroundColor(if (on) 0x33FFFFFF else Color.TRANSPARENT)
+        }
+    }
+
+    private fun enterSelection(item: GalleryItem) {
+        selecting = true
+        selected.clear()
+        selected.add(item.uri)
+        updateGalleryHeader()
+        galleryGrid.invalidateViews()
+    }
+
+    private fun exitSelection() {
+        selecting = false
+        selected.clear()
+        updateGalleryHeader()
+        galleryGrid.invalidateViews()
+    }
+
+    private fun toggleSelected(item: GalleryItem) {
+        if (!selected.remove(item.uri)) selected.add(item.uri)
+        if (selected.isEmpty()) exitSelection() else {
+            updateGalleryHeader()
+            galleryGrid.invalidateViews()
+        }
+    }
+
+    private fun updateGalleryHeader() {
+        galleryTrash.visibility = if (selecting) View.VISIBLE else View.GONE
+        galleryTitle.text = if (selecting) str(R.string.gallery_selected, selected.size) else str(R.string.gallery_title)
+        galleryHint.visibility = if (selecting) View.GONE else View.VISIBLE
+    }
+
+    private fun confirmDeleteSelected() {
+        val items = galleryItems.filter { selected.contains(it.uri) }
+        if (items.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(str(R.string.delete_title))
+            .setMessage(str(R.string.delete_msg_many, items.size))
+            .setPositiveButton(str(R.string.btn_delete)) { _, _ -> deleteMany(items) }
+            .setNegativeButton(str(R.string.btn_cancel), null)
+            .show()
+    }
+
+    private fun deleteMany(items: List<GalleryItem>) {
+        worker.execute {
+            val denied = mutableListOf<Uri>()
+            var done = 0
+            for (item in items) {
+                try {
+                    if (contentResolver.delete(item.uri, null, null) > 0) done++
+                } catch (e: SecurityException) {
+                    denied.add(item.uri)
+                } catch (e: Exception) {
+                    // se ignora este elemento
+                }
+            }
+            runOnUiThread {
+                if (denied.isEmpty()) {
+                    exitSelection()
+                    reloadGallery()
+                    toast(str(R.string.toast_deleted))
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        val sender = MediaStore.createDeleteRequest(contentResolver, denied).intentSender
+                        bulkDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                    } catch (e: Exception) {
+                        toast(str(R.string.toast_delete_fail))
+                        reloadGallery()
+                    }
+                } else {
+                    toast(str(R.string.toast_delete_fail))
+                    reloadGallery()
+                }
+            }
+        }
+    }
+
+    private fun reloadGallery() {
+        worker.execute {
+            val items = queryGallery()
+            runOnUiThread {
+                galleryItems = items
+                refreshGrid()
+                if (items.isEmpty()) galleryThumb.setImageDrawable(null) else loadLastThumbnail()
+            }
+        }
     }
 
     private fun closeGallery() {
@@ -1275,13 +1412,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun afterDelete(item: GalleryItem) {
         val pos = galleryGrid.firstVisiblePosition
-        val items = galleryItems.filter { it.uri != item.uri }
-        galleryItems = items
-        galleryGrid.adapter = GalleryAdapter(items)
+        galleryItems = galleryItems.filter { it.uri != item.uri }
+        refreshGrid()
         galleryGrid.setSelection(pos)
-        galleryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         toast(str(R.string.toast_deleted))
-        if (items.isEmpty()) galleryThumb.setImageDrawable(null) else loadLastThumbnail()
+        if (galleryItems.isEmpty()) galleryThumb.setImageDrawable(null) else loadLastThumbnail()
     }
 
     private fun openItem(item: GalleryItem) {
@@ -1343,6 +1478,20 @@ class MainActivity : AppCompatActivity() {
             img.setImageDrawable(null)
             img.tag = item.uri
             play.visibility = if (item.video) View.VISIBLE else View.GONE
+            val sel = selecting && selected.contains(item.uri)
+            img.alpha = if (sel) 0.45f else 1f
+            val check = cell.findViewWithTag<TextView>("check") ?: TextView(this@MainActivity).also {
+                it.tag = "check"
+                it.text = "✓"
+                it.gravity = Gravity.CENTER
+                it.textSize = 14f
+                it.setTextColor(Color.WHITE)
+                it.setBackgroundColor(0xFF4CAF50.toInt())
+                it.layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.TOP or Gravity.END)
+                    .apply { setMargins(0, dp(6), dp(6), 0) }
+                cell.addView(it)
+            }
+            check.visibility = if (sel) View.VISIBLE else View.GONE
             thumbPool.execute {
                 try {
                     val t = contentResolver.loadThumbnail(item.uri, Size(300, 300), null)
@@ -1801,6 +1950,9 @@ class MainActivity : AppCompatActivity() {
         filtersLabel.text = str(R.string.label_filters)
         accLabel.text = langCtx.getText(R.string.label_accessories)
         galleryHint.text = str(R.string.gallery_hint)
+        galleryTabAll.text = str(R.string.gallery_tab_all)
+        galleryTabPhotos.text = str(R.string.gallery_tab_photos)
+        galleryTabVideos.text = str(R.string.gallery_tab_videos)
         saveBtn.text = str(R.string.btn_save)
         galleryTitle.text = str(R.string.gallery_title)
         galleryEmpty.text = str(R.string.gallery_empty)

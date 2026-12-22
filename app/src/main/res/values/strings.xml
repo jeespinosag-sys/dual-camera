@@ -62,7 +62,12 @@
     <string name="toast_export_fail">No se pudo procesar el vídeo (error %1$d)</string>
     <string name="toast_video_saved">Vídeo guardado en la galería ✅</string>
 
-    <string name="gallery_hint">Mantén pulsado una foto o vídeo para eliminarlo</string>
+    <string name="gallery_hint">Mantén pulsado una foto o vídeo para seleccionar varios</string>
+    <string name="gallery_tab_all">Todo</string>
+    <string name="gallery_tab_photos">Fotos</string>
+    <string name="gallery_tab_videos">Vídeos</string>
+    <string name="gallery_selected">%d seleccionados</string>
+    <string name="delete_msg_many">¿Borrar %d elementos del móvil?</string>
     <string name="delete_title">¿Eliminar?</string>
     <string name="delete_msg_photo">Esta foto se borrará del móvil.</string>
     <string name="delete_msg_video">Este vídeo se borrará del móvil.</string>

@@ -62,7 +62,12 @@
     <string name="toast_export_fail">Could not process the video (error %1$d)</string>
     <string name="toast_video_saved">Video saved to the gallery ✅</string>
 
-    <string name="gallery_hint">Press and hold a photo or video to delete it</string>
+    <string name="gallery_hint">Press and hold to select several photos or videos</string>
+    <string name="gallery_tab_all">All</string>
+    <string name="gallery_tab_photos">Photos</string>
+    <string name="gallery_tab_videos">Videos</string>
+    <string name="gallery_selected">%d selected</string>
+    <string name="delete_msg_many">Delete %d items from your phone?</string>
     <string name="delete_title">Delete?</string>
     <string name="delete_msg_photo">This photo will be deleted from your phone.</string>
     <string name="delete_msg_video">This video will be deleted from your phone.</string>
