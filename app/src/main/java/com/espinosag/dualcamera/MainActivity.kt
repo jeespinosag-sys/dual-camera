@@ -304,7 +304,7 @@ class MainActivity : AppCompatActivity() {
             ),
             Category(
                 R.string.cat_hats,
-                emojis("🎩", "👑", "🧢", "🤠", "🎓", "👒", "🕶️", "🎀", "⭐")
+                emojis("🎩", "👑", "🧢", "🤠", "🎓", "👒", "👲")
             ),
             Category(
                 R.string.cat_xmas,
@@ -326,7 +326,8 @@ class MainActivity : AppCompatActivity() {
                 R.string.cat_faces,
                 emojis(
                     "😀", "😂", "😍", "😎", "🥳", "😜", "🤩", "😘", "😇", "🤪", "🥰",
-                    "😴", "🤓", "😱", "🤯", "🤡", "👻", "😈", "🤗", "😏", "🙄", "😭"
+                    "😴", "🤓", "😱", "🤯", "🤡", "👻", "😈", "🤗", "😏", "🙄", "😭",
+                    "🕶️", "🎀", "⭐"
                 )
             )
         )
@@ -1498,9 +1499,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateRemoveAdsBtn() {
-        removeAdsBtn.visibility = if (adsRemoved) View.GONE else View.VISIBLE
-        val price = priceText
-        removeAdsBtn.text = str(R.string.btn_remove_ads) + (if (price != null) " · " + price else "")
+        removeAdsBtn.visibility = View.GONE // acceso desde el desplegable de idioma
     }
 
     private fun setSaveEnabled(enabled: Boolean) {
@@ -1747,8 +1746,16 @@ class MainActivity : AppCompatActivity() {
         val popup = PopupMenu(this, langBtn)
         popup.menu.add(0, 1, 0, "🇪🇸  Español")
         popup.menu.add(0, 2, 1, "🇬🇧  English")
+        if (!adsRemoved) {
+            val price = priceText
+            popup.menu.add(0, 3, 2, "🛒  " + str(R.string.btn_remove_ads) + (if (price != null) " · " + price else ""))
+        }
         popup.setOnMenuItemClickListener { item ->
-            setLanguage(if (item.itemId == 1) "es" else "en")
+            when (item.itemId) {
+                1 -> setLanguage("es")
+                2 -> setLanguage("en")
+                3 -> if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
+            }
             true
         }
         popup.show()

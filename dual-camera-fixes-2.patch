@@ -1,0 +1,75 @@
+diff --git a/app/src/main/java/com/espinosag/dualcamera/MainActivity.kt b/app/src/main/java/com/espinosag/dualcamera/MainActivity.kt
+--- base/app/src/main/java/com/espinosag/dualcamera/MainActivity.kt
++++ dual-camera/app/src/main/java/com/espinosag/dualcamera/MainActivity.kt
+@@ -304,7 +304,7 @@
+             ),
+             Category(
+                 R.string.cat_hats,
+-                emojis("🎩", "👑", "🧢", "🤠", "🎓", "👒", "🕶️", "🎀", "⭐")
++                emojis("🎩", "👑", "🧢", "🤠", "🎓", "👒", "👲")
+             ),
+             Category(
+                 R.string.cat_xmas,
+@@ -326,7 +326,8 @@
+                 R.string.cat_faces,
+                 emojis(
+                     "😀", "😂", "😍", "😎", "🥳", "😜", "🤩", "😘", "😇", "🤪", "🥰",
+-                    "😴", "🤓", "😱", "🤯", "🤡", "👻", "😈", "🤗", "😏", "🙄", "😭"
++                    "😴", "🤓", "😱", "🤯", "🤡", "👻", "😈", "🤗", "😏", "🙄", "😭",
++                    "🕶️", "🎀", "⭐"
+                 )
+             )
+         )
+@@ -1498,9 +1499,7 @@
+     }
+ 
+     private fun updateRemoveAdsBtn() {
+-        removeAdsBtn.visibility = if (adsRemoved) View.GONE else View.VISIBLE
+-        val price = priceText
+-        removeAdsBtn.text = str(R.string.btn_remove_ads) + (if (price != null) " · " + price else "")
++        removeAdsBtn.visibility = View.GONE // acceso desde el desplegable de idioma
+     }
+ 
+     private fun setSaveEnabled(enabled: Boolean) {
+@@ -1747,8 +1746,16 @@
+         val popup = PopupMenu(this, langBtn)
+         popup.menu.add(0, 1, 0, "🇪🇸  Español")
+         popup.menu.add(0, 2, 1, "🇬🇧  English")
++        if (!adsRemoved) {
++            val price = priceText
++            popup.menu.add(0, 3, 2, "🛒  " + str(R.string.btn_remove_ads) + (if (price != null) " · " + price else ""))
++        }
+         popup.setOnMenuItemClickListener { item ->
+-            setLanguage(if (item.itemId == 1) "es" else "en")
++            when (item.itemId) {
++                1 -> setLanguage("es")
++                2 -> setLanguage("en")
++                3 -> if (!billing.purchase(this)) toast(str(R.string.toast_billing_unavailable))
++            }
+             true
+         }
+         popup.show()
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- base/app/src/main/res/values/strings.xml
++++ dual-camera/app/src/main/res/values/strings.xml
+@@ -71,7 +71,7 @@
+     <string name="toast_deleted">Eliminado ✅</string>
+     <string name="toast_delete_fail">No se pudo eliminar</string>
+ 
+-    <string name="btn_remove_ads">🚫 Quitar anuncios</string>
++    <string name="btn_remove_ads">Quitar anuncios</string>
+     <string name="toast_ads_removed">¡Gracias! Anuncios quitados ✅</string>
+     <string name="toast_purchase_fail">No se pudo completar la compra</string>
+     <string name="toast_billing_unavailable">La compra no está disponible ahora. Inténtalo más tarde (la app debe estar instalada desde Google Play).</string>
+diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en/strings.xml
+--- base/app/src/main/res/values-en/strings.xml
++++ dual-camera/app/src/main/res/values-en/strings.xml
+@@ -71,7 +71,7 @@
+     <string name="toast_deleted">Deleted ✅</string>
+     <string name="toast_delete_fail">Could not delete</string>
+ 
+-    <string name="btn_remove_ads">🚫 Remove ads</string>
++    <string name="btn_remove_ads">Remove ads</string>
+     <string name="toast_ads_removed">Thank you! Ads removed ✅</string>
+     <string name="toast_purchase_fail">The purchase could not be completed</string>
+     <string name="toast_billing_unavailable">The purchase is not available right now. Try again later (the app must be installed from Google Play).</string>
