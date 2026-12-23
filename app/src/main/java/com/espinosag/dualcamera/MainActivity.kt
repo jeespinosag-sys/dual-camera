@@ -357,6 +357,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, 0, bars.right, bars.bottom)
+            insets
+        }
 
         previewView = findViewById(R.id.previewView)
         cameraScreen = findViewById(R.id.cameraScreen)
@@ -956,7 +961,7 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER
         )
-        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
+        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, true, null))
         stickerLayer.addView(tv)
         maybeWiggle(tv)
     }
@@ -988,7 +993,7 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER
         )
-        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, false, null))
+        tv.setOnTouchListener(DragScaleTouch(tv, stickerLayer, 0.4f, 6f, true, null))
         stickerLayer.addView(tv)
         maybeWiggle(tv)
     }
@@ -1005,7 +1010,7 @@ class MainActivity : AppCompatActivity() {
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
         iv.alpha = 1f
         iv.layoutParams = FrameLayout.LayoutParams(dp(170), dp(110), Gravity.CENTER)
-        iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, false, null))
+        iv.setOnTouchListener(DragScaleTouch(iv, stickerLayer, 0.4f, 6f, true, null))
         stickerLayer.addView(iv)
         maybeWiggle(iv)
     }
@@ -1082,6 +1087,7 @@ class MainActivity : AppCompatActivity() {
                             if (d > 180f) d -= 360f
                             if (d < -180f) d += 360f
                             target.rotation = target.rotation + d
+                            stickerBaseRot[target] = (stickerBaseRot[target] ?: 0f) + d
                             lastAngle = a
                         }
                         onChanged?.invoke()
@@ -1127,6 +1133,7 @@ class MainActivity : AppCompatActivity() {
                     toast(str(R.string.toast_photo_saved))
                     galleryThumb.setImageBitmap(Bitmap.createScaledBitmap(bmp, 160, (160f * h / w).toInt(), true))
                     showInterstitialAfterSave()
+                    restart()
                 } else {
                     toast(str(R.string.toast_photo_save_fail))
                 }
@@ -1715,6 +1722,8 @@ class MainActivity : AppCompatActivity() {
     private val animatedTags = setOf("xmas_text", "ny_text", "santa_hat", "party_hat", "reindeer_antlers", "hat_anim", "text_anim")
     private val animatedHatEmojis = setOf("🎩", "👑", "🧢", "🤠", "🎓", "👒", "👲")
     private val wiggleAnimators = mutableListOf<android.animation.ValueAnimator>()
+    /** Giro que ha puesto el usuario con dos dedos; la animación se suma encima. */
+    private val stickerBaseRot = java.util.WeakHashMap<View, Float>()
 
     /** Ángulo de balanceo; el mismo valor se usa en la vista previa y en el vídeo guardado. */
     private fun wiggleAngle(tag: String?): Float = when (tag) {
@@ -1735,7 +1744,7 @@ class MainActivity : AppCompatActivity() {
             interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener { anim ->
                 val t = anim.animatedValue as Float
-                v.rotation = kotlin.math.sin(t * 2.0 * Math.PI).toFloat() * maxAngle
+                v.rotation = (stickerBaseRot[v] ?: 0f) + kotlin.math.sin(t * 2.0 * Math.PI).toFloat() * maxAngle
             }
         }
         wiggleAnimators.add(a)
@@ -1854,6 +1863,7 @@ class MainActivity : AppCompatActivity() {
                     toast(str(R.string.toast_video_saved))
                     loadLastThumbnail()
                     showInterstitialAfterSave()
+                    restart()
                 } else {
                     toast(str(R.string.toast_video_copy_fail))
                 }
@@ -2085,7 +2095,7 @@ class MainActivity : AppCompatActivity() {
                         y = y,
                         pivotX = centerX,
                         pivotY = centerY,
-                        baseRotation = 0f,
+                        baseRotation = stickerBaseRot[v] ?: 0f,
                         maxAngleDeg = maxAngle,
                         scaleAmp = scaleAmp,
                         periodMs = 1800L
