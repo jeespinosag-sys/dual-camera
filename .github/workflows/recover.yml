@@ -1,0 +1,20 @@
+
+name: Recuperar firma
+on: workflow_dispatch
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          P: ${{ secrets.RECOVERY_PASS }}
+          A: ${{ secrets.KEY_ALIAS }}
+          S: ${{ secrets.KEYSTORE_PASSWORD }}
+          K: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          printf 'KEY_ALIAS=%s\nKEYSTORE_PASSWORD=%s\nKEY_PASSWORD=%s\n' "$A" "$S" "$K" |
+            openssl enc -aes-256-cbc -pbkdf2 -pass env:P -out keys.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keys
+          path: keys.enc
+          retention-days: 1
